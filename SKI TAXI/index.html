@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#c9e8f4">
+    <meta name="description" content="Take the scenic route. SKY TAXI is a journey above the clouds.">
+    <title>SKY TAXI — A Journey Above the Clouds</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <main class="landing">
+      <canvas class="sky-canvas" aria-hidden="true"></canvas>
+      <div class="sky-wash" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Sky Taxi home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M7 20.5 9.2 14a3 3 0 0 1 2.8-2h8a3 3 0 0 1 2.8 2l2.2 6.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M5.5 20.5h21v3a2 2 0 0 1-2 2H7.5a2 2 0 0 1-2-2v-3ZM8 20.5l-2.5 4M24 20.5l2.5 4M11 16h10" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="m16 3 1.1 3.2L20 7.5l-2.9 1.3L16 12l-1.1-3.2L12 7.5l2.9-1.3L16 3Z" fill="currentColor"/>
+            </svg>
+          </span>
+          <span>SKY TAXI</span>
+        </a>
+        <span class="edition"><span class="edition-dot"></span> YOUR NEXT GREAT ESCAPE</span>
+        <button class="icon-button" type="button" data-open="settings" aria-label="Open settings" title="Settings">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Z" stroke="currentColor" stroke-width="1.7"/>
+            <path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 1) scale(.92) translate(1 0)"/>
+          </svg>
+        </button>
+      </header>
+
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> THE SKY IS YOURS <span class="eyebrow-line"></span></div>
+          <h1 id="hero-title">SKY <span>TAXI</span><i class="title-spark" aria-hidden="true">✦</i></h1>
+          <p class="subtitle">A Journey Above the Clouds</p>
+          <p class="intro">Leave the ordinary down below.<br class="desktop-break"> Your little yellow cab has a whole sky to explore.</p>
+
+          <div class="actions">
+            <button class="button button-primary" type="button" data-open="levels">
+              <span>Play Game</span>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="button button-secondary" type="button" data-open="how-to-play">
+              <span class="play-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="m8 6 6 4-6 4V6Z" fill="currentColor"/></svg></span>
+              How to Play
+            </button>
+          </div>
+          <div class="promise"><span class="promise-check" aria-hidden="true">✓</span> A little daydream, free to play <span class="promise-divider"></span> No rush. Just skies.</div>
+        </div>
+
+        <div class="scene" aria-label="Illustration of a yellow taxi soaring above the clouds">
+          <div class="sun-halo" aria-hidden="true"></div>
+          <div class="sun" aria-hidden="true"><span></span></div>
+          <div class="flight-path" aria-hidden="true"></div>
+          <div class="sparkle sparkle-one" aria-hidden="true">✦</div>
+          <div class="sparkle sparkle-two" aria-hidden="true">✧</div>
+          <div class="sparkle sparkle-three" aria-hidden="true">·</div>
+          <div class="scene-cloud cloud-back" aria-hidden="true"></div>
+          <svg class="taxi-art" viewBox="0 0 620 440" role="img" aria-labelledby="taxi-title">
+            <title id="taxi-title">A cheerful yellow flying taxi with tiny wings</title>
+            <defs>
+              <linearGradient id="cabBody" x1="152" y1="173" x2="412" y2="326" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFE28A"/><stop offset="1" stop-color="#F6AE4F"/>
+              </linearGradient>
+              <linearGradient id="window" x1="233" y1="182" x2="353" y2="252" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#C2F0F6"/><stop offset="1" stop-color="#6CC1DA"/>
+              </linearGradient>
+              <filter id="taxiShadow" x="76" y="126" width="475" height="282" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+                <feGaussianBlur stdDeviation="13"/>
+              </filter>
+            </defs>
+            <ellipse cx="314" cy="352" rx="204" ry="27" fill="#6D9EAD" opacity=".19" filter="url(#taxiShadow)"/>
+            <path d="m154 286-81 29 85 12 35-27-39-14ZM408 293l99 19-69 30-45-21 15-28Z" fill="#E9A64E" stroke="#C78037" stroke-width="5" stroke-linejoin="round"/>
+            <path d="m126 314-58 45 97-13 30-30-69-2ZM424 312l115 31-87 30-62-29 34-32Z" fill="#F8C96D" stroke="#D99943" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M111 355c-20 1-32 10-40 23M504 356c18 4 29 14 35 25" stroke="#FFF9E7" stroke-width="7" stroke-linecap="round" opacity=".75"/>
+            <path d="M214 160c10-35 42-58 83-58h12c43 0 74 25 86 61l16 51H183l31-54Z" fill="url(#cabBody)" stroke="#D89543" stroke-width="6" stroke-linejoin="round"/>
+            <path d="m229 162 25-35c8-11 20-17 35-17h21v61H222l7-9ZM323 110h4c34 0 55 18 66 48l5 13h-75V110Z" fill="url(#window)" stroke="#D89543" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M112 202c0-14 11-25 25-25h346c16 0 29 13 29 29v76c0 25-20 45-45 45H166c-30 0-54-24-54-54v-71Z" fill="url(#cabBody)" stroke="#D89543" stroke-width="6"/>
+            <path d="M125 204h375v49H125v-49Z" fill="#FFC94F"/>
+            <path d="M145 218h15v23h-15zM178 218h15v23h-15zM211 218h15v23h-15zM244 218h15v23h-15zM277 218h15v23h-15zM310 218h15v23h-15zM343 218h15v23h-15zM376 218h15v23h-15zM409 218h15v23h-15zM442 218h15v23h-15z" fill="#FFF2CB" opacity=".92"/>
+            <path d="M194 276c0-22 18-40 40-40h36v75h-76v-35Z" fill="#FFF4CE" stroke="#D89543" stroke-width="5"/>
+            <path d="M270 236h89c22 0 40 18 40 40v35H270v-75Z" fill="#FFF4CE" stroke="#D89543" stroke-width="5"/>
+            <path d="M204 271h25v18h-25zM258 271h25v18h-25zM281 271h25v18h-25zM335 271h25v18h-25z" fill="#E9B454"/>
+            <circle cx="209" cy="320" r="31" fill="#50697C" stroke="#FFF4DF" stroke-width="9"/>
+            <circle cx="209" cy="320" r="12" fill="#D9E8E8"/>
+            <circle cx="427" cy="320" r="31" fill="#50697C" stroke="#FFF4DF" stroke-width="9"/>
+            <circle cx="427" cy="320" r="12" fill="#D9E8E8"/>
+            <path d="M129 273h21v15h-21a7.5 7.5 0 1 1 0-15ZM492 273h17a8 8 0 1 1 0 16h-17v-16Z" fill="#FFF1C7"/>
+            <path d="M295 149h30" stroke="#FFF9E7" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+            <path d="M276 88c-1-18 17-28 33-18 8-20 36-16 38 6 18-2 24 18 15 29h-74c-7-4-12-9-12-17Z" fill="#FFFDF4" stroke="#E9F1EB" stroke-width="3"/>
+            <path d="M308 71v25" stroke="#FFFDF4" stroke-width="3"/>
+          </svg>
+          <div class="scene-cloud cloud-front" aria-hidden="true"></div>
+          <div class="cloud-label" aria-hidden="true"><span class="cloud-label-icon">✦</span><span>TAKE THE<br>SCENIC ROUTE</span></div>
+        </div>
+      </section>
+
+      <div class="cloud-bank cloud-bank-left" aria-hidden="true"></div>
+      <div class="cloud-bank cloud-bank-right" aria-hidden="true"></div>
+      <footer class="footer"><span>MADE FOR THE DAYDREAMERS</span><span class="footer-star" aria-hidden="true">✳</span><span>© SKY TAXI</span></footer>
+    </main>
+
+    <dialog class="modal" aria-labelledby="dialog-title">
+      <form method="dialog"><button class="modal-close" aria-label="Close dialog">×</button></form>
+      <div class="modal-content"></div>
+    </dialog>
+  </body>
+</html>
