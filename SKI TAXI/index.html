@@ -52,6 +52,14 @@
             </button>
           </div>
           <div class="promise"><span class="promise-check" aria-hidden="true">✓</span> A little daydream, free to play <span class="promise-divider"></span> No rush. Just skies.</div>
+          <section class="player-profile" aria-label="Player profile">
+            <span class="profile-avatar" aria-hidden="true">S</span>
+            <span class="profile-details">
+              <span class="profile-name">Sky Pilot</span>
+              <span class="profile-score"><span>Total score</span><strong>0</strong></span>
+            </span>
+            <span class="profile-star" aria-hidden="true">✦</span>
+          </section>
         </div>
 
         <div class="scene" aria-label="Illustration of a yellow taxi soaring above the clouds">
@@ -108,7 +116,14 @@
 
     <dialog class="modal" aria-labelledby="dialog-title">
       <form method="dialog"><button class="modal-close" aria-label="Close dialog">×</button></form>
-      <div class="modal-content"></div>
+      <div class="screen-loader" aria-hidden="true">
+        <span class="loader-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><path d="m5 18 2-6a3 3 0 0 1 2.8-2h10.4a3 3 0 0 1 2.8 2l2 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 18h24v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4Z" fill="currentColor"/><circle cx="9" cy="24" r="2" fill="#fff"/><circle cx="23" cy="24" r="2" fill="#fff"/><path d="m13 7 3-4 3 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <p class="loader-message" role="status">Taking the scenic route…</p>
+        <span class="loader-track" aria-hidden="true"><span></span></span>
+      </div>
+      <div class="modal-content" aria-hidden="true"></div>
     </dialog>
   </body>
 </html>
