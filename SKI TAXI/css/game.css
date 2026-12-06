@@ -181,6 +181,11 @@
 .hud-stat:nth-child(2) .hud-stat-icon { background: rgba(193,229,239,.66); color: #57879a; }
 .hud-stat:nth-child(3) .hud-stat-icon { background: rgba(202,233,219,.72); color: #558c78; }
 .hud-stat:nth-child(4) .hud-stat-icon { background: rgba(202,233,219,.72); color: #558c78; }
+.health-icon { background: rgba(250,220,215,.72); color: #ba685e; }
+.health-stat[data-state="damaged"] .health-icon,
+.health-stat[data-state="critical"] .health-icon { animation: health-pulse .7s ease-in-out infinite alternate; }
+.health-stat[data-state="critical"] strong { color: #b94f4d; }
+@keyframes health-pulse { to { transform: scale(1.12); background: rgba(244,178,168,.9); } }
 .passenger-icon { position: relative; font-size: 10px; }
 .passenger-icon::after { position: absolute; top: 8px; right: 7px; width: 5px; height: 5px; border: 1px solid #f4fbf8; border-radius: 50%; background: currentColor; content: ""; }
 
@@ -246,6 +251,7 @@
 .environment-note[data-state="approach"] { border-color: rgba(227, 192, 119, .72); background: rgba(255, 249, 229, .76); color: #8a6b3f; }
 .environment-note[data-state="pickup"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
 .environment-note[data-state="delivery"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
+.environment-note[data-state="damage"] { border-color: rgba(220, 125, 112, .72); background: rgba(255, 239, 234, .9); color: #a64e49; }
 .keyboard-instructions, .touch-instructions { color: #67818e; }
 .touch-instructions { display: none; }
 
@@ -427,6 +433,8 @@
   font-weight: 700;
   text-decoration: none;
 }
+.game-over-icon { border-color: rgba(220, 125, 112, .52); background: #ffebe6; color: #b45b52; }
+.game-over-menu-button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 
 @media (max-width: 700px), (pointer: coarse) {
   .game-topbar { top: 14px; grid-template-columns: 1fr auto; gap: 8px; }
@@ -485,6 +493,12 @@
   .control-right { grid-area: 2 / 3; }
 }
 
+@media (max-width: 900px) and (min-width: 701px) {
+  .game-hud { flex-direction: column; align-items: flex-start; gap: 9px; }
+  .hud-metrics { width: 100%; }
+  .hud-stat { min-width: 0; flex: 1; }
+}
+
 @media (max-width: 430px) {
   .level-overlay { padding: 13px; }
   .tutorial-card, .completion-card { padding: 20px 17px; border-radius: 20px; }
@@ -502,4 +516,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .game-back { transition: none; }
+  .health-stat[data-state="damaged"] .health-icon,
+  .health-stat[data-state="critical"] .health-icon { animation: none; }
 }

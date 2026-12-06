@@ -28,6 +28,9 @@ const KEY_DIRECTIONS = {
   s: "down",
 };
 const DELIVERY_REWARD = 100;
+const MAX_HEALTH = 3;
+const INVULNERABILITY_DURATION = 1.35;
+const COLLISION_ANIMATION_DURATION = 0.58;
 
 function drawCloud(context, x, y, scale, alpha) {
   context.save();
@@ -307,6 +310,134 @@ function getPlatformBounds(platform, worldWidth, worldHeight, time) {
   };
 }
 
+const TAXI_COLLISION_HULL = [
+  [-0.46, -0.24],
+  [0.46, -0.24],
+  [0.46, 0.20],
+  [-0.46, 0.20],
+];
+
+function getTaxiCollisionPolygon(x, y, size, rotation) {
+  const cosine = Math.cos(rotation);
+  const sine = Math.sin(rotation);
+  return TAXI_COLLISION_HULL.map(([localX, localY]) => ({
+    x: x + size * (localX * cosine - localY * sine),
+    y: y + size * (localX * sine + localY * cosine),
+  }));
+}
+
+function getPolygonBounds(polygon) {
+  return polygon.reduce((bounds, point) => ({
+    left: Math.min(bounds.left, point.x),
+    right: Math.max(bounds.right, point.x),
+    top: Math.min(bounds.top, point.y),
+    bottom: Math.max(bounds.bottom, point.y),
+  }), {
+    left: Infinity,
+    right: -Infinity,
+    top: Infinity,
+    bottom: -Infinity,
+  });
+}
+
+function getPolygonCenter(polygon) {
+  const total = polygon.reduce((center, point) => ({
+    x: center.x + point.x,
+    y: center.y + point.y,
+  }), { x: 0, y: 0 });
+  return { x: total.x / polygon.length, y: total.y / polygon.length };
+}
+
+function getPolygonAxes(polygon) {
+  return polygon.map((point, index) => {
+    const next = polygon[(index + 1) % polygon.length];
+    const edgeX = next.x - point.x;
+    const edgeY = next.y - point.y;
+    const length = Math.hypot(edgeX, edgeY);
+    return { x: -edgeY / length, y: edgeX / length };
+  });
+}
+
+function projectPolygon(polygon, axis) {
+  let minimum = Infinity;
+  let maximum = -Infinity;
+  for (const point of polygon) {
+    const projection = point.x * axis.x + point.y * axis.y;
+    minimum = Math.min(minimum, projection);
+    maximum = Math.max(maximum, projection);
+  }
+  return { minimum, maximum };
+}
+
+function getPolygonContact(first, second) {
+  const firstCenter = getPolygonCenter(first);
+  const secondCenter = getPolygonCenter(second);
+  let minimumOverlap = Infinity;
+  let contactAxis = null;
+
+  for (const axis of [...getPolygonAxes(first), ...getPolygonAxes(second)]) {
+    const firstProjection = projectPolygon(first, axis);
+    const secondProjection = projectPolygon(second, axis);
+    const overlap = Math.min(
+      firstProjection.maximum - secondProjection.minimum,
+      secondProjection.maximum - firstProjection.minimum,
+    );
+    if (overlap < 0) return null;
+    if (overlap < minimumOverlap) {
+      minimumOverlap = overlap;
+      contactAxis = axis;
+    }
+  }
+
+  if ((firstCenter.x - secondCenter.x) * contactAxis.x
+    + (firstCenter.y - secondCenter.y) * contactAxis.y < 0) {
+    contactAxis = { x: -contactAxis.x, y: -contactAxis.y };
+  }
+  return { normalX: contactAxis.x, normalY: contactAxis.y, penetration: minimumOverlap };
+}
+
+function getCirclePolygonContact(polygon, centerX, centerY, radius) {
+  const nearest = polygon.reduce((closest, point) => (
+    Math.hypot(point.x - centerX, point.y - centerY)
+      < Math.hypot(closest.x - centerX, closest.y - centerY)
+      ? point
+      : closest
+  ), polygon[0]);
+  const vertexAxisLength = Math.hypot(nearest.x - centerX, nearest.y - centerY);
+  const axes = getPolygonAxes(polygon);
+  if (vertexAxisLength > 0) {
+    axes.push({
+      x: (nearest.x - centerX) / vertexAxisLength,
+      y: (nearest.y - centerY) / vertexAxisLength,
+    });
+  }
+
+  const polygonCenter = getPolygonCenter(polygon);
+  let minimumOverlap = Infinity;
+  let contactAxis = null;
+  for (const axis of axes) {
+    const polygonProjection = projectPolygon(polygon, axis);
+    const circleCenter = centerX * axis.x + centerY * axis.y;
+    const circleMinimum = circleCenter - radius;
+    const circleMaximum = circleCenter + radius;
+    const overlap = Math.min(
+      polygonProjection.maximum - circleMinimum,
+      circleMaximum - polygonProjection.minimum,
+    );
+    if (overlap < 0) return null;
+    if (overlap < minimumOverlap) {
+      minimumOverlap = overlap;
+      contactAxis = axis;
+    }
+  }
+
+  if ((polygonCenter.x - centerX) * contactAxis.x
+    + (polygonCenter.y - centerY) * contactAxis.y < 0) {
+    contactAxis = { x: -contactAxis.x, y: -contactAxis.y };
+  }
+  return { normalX: contactAxis.x, normalY: contactAxis.y, penetration: minimumOverlap };
+}
+
 function drawExhaust(context, particles, cameraX, cameraY, width, height) {
   context.save();
   context.translate(width / 2 - cameraX, height / 2 - cameraY);
@@ -325,7 +456,7 @@ function drawExhaust(context, particles, cameraX, cameraY, width, height) {
   context.restore();
 }
 
-function drawTaxi(context, taxi, time, cameraX, cameraY, width, height) {
+function drawTaxi(context, taxi, time, cameraX, cameraY, width, height, invulnerabilityTime, motionEnabled) {
   const bob = taxi.phase === "landed" ? 0 : Math.sin(time * 4.2) * 2.2;
   const scale = taxi.size / 120;
   const screenX = width / 2 + taxi.x - cameraX;
@@ -333,6 +464,9 @@ function drawTaxi(context, taxi, time, cameraX, cameraY, width, height) {
   const enginePulse = 0.58 + Math.sin(time * 17) * 0.16 + taxi.throttle * 0.24;
 
   context.save();
+  if (motionEnabled && invulnerabilityTime > 0 && Math.floor(invulnerabilityTime * 14) % 2 === 0) {
+    context.globalAlpha = 0.35;
+  }
   context.translate(screenX, screenY);
   context.fillStyle = "rgba(54, 100, 120, .2)";
   context.beginPath();
@@ -662,6 +796,8 @@ export function createEnvironment(
   pickupButton,
   completionOverlay,
   tutorialRequired,
+  healthDisplay,
+  gameOverOverlay,
 ) {
   const context = canvas.getContext("2d");
   if (!context) {
@@ -680,6 +816,8 @@ export function createEnvironment(
     || !(missionIndicator instanceof HTMLElement)
     || !(pickupButton instanceof HTMLButtonElement)
     || !(completionOverlay instanceof HTMLElement)
+    || !(healthDisplay instanceof HTMLElement)
+    || !(gameOverOverlay instanceof HTMLElement)
   ) {
     throw new Error("Sky Taxi could not initialize its game controls and completion screen.");
   }
@@ -693,14 +831,18 @@ export function createEnvironment(
   const actionLabel = pickupButton.querySelector("[data-action-label]");
   const completionTitle = completionOverlay.querySelector("[data-completion-title]");
   const completionReward = completionOverlay.querySelector("[data-completion-reward]");
+  const healthValue = healthDisplay.querySelector("[data-health-value]");
+  const gameOverTitle = gameOverOverlay.querySelector("[data-game-over-title]");
   if (
     !(missionText instanceof HTMLElement)
     || !(progressBar instanceof HTMLElement)
     || !(actionLabel instanceof HTMLElement)
     || !(completionTitle instanceof HTMLElement)
     || !(completionReward instanceof HTMLElement)
+    || !(healthValue instanceof HTMLElement)
+    || !(gameOverTitle instanceof HTMLElement)
   ) {
-    throw new Error("Sky Taxi could not initialize its mission and completion labels.");
+    throw new Error("Sky Taxi could not initialize its mission, health, and recovery labels.");
   }
   for (const platform of platforms) {
     if (!platform.passenger) continue;
@@ -718,6 +860,7 @@ export function createEnvironment(
       || !Number.isFinite(obstacle.radius)
       || obstacle.radius <= 0
       || !["cloud", "rock", "balloon"].includes(obstacle.type)
+      || (obstacle.dangerous !== undefined && typeof obstacle.dangerous !== "boolean")
     ) {
       throw new Error(`Sky Taxi level "${level.title}" has an invalid obstacle.`);
     }
@@ -746,6 +889,10 @@ export function createEnvironment(
   let exhaustTimer = 0;
   let gameStarted = !tutorialRequired;
   let levelCompleted = false;
+  let gameOver = false;
+  let health = MAX_HEALTH;
+  let invulnerabilityTime = 0;
+  let collisionAnimation = null;
   let aboardCount = 0;
   let deliveredCount = 0;
   let score = 0;
@@ -784,12 +931,68 @@ export function createEnvironment(
   progressBar.style.width = "0%";
   pickupButton.disabled = true;
   completionOverlay.hidden = true;
+  gameOverOverlay.hidden = true;
+  updateHealthDisplay();
 
   function setFlightStatus(message, state) {
     if (flightStatus.textContent !== message) {
       flightStatus.textContent = message;
     }
     flightStatus.parentElement.dataset.state = state;
+  }
+
+  function updateHealthDisplay() {
+    healthValue.textContent = `${health} / ${MAX_HEALTH}`;
+    healthDisplay.dataset.state = health === 1
+      ? "critical"
+      : invulnerabilityTime > 0
+        ? "damaged"
+        : "healthy";
+    healthDisplay.setAttribute("aria-label", `Taxi health: ${health} of ${MAX_HEALTH}`);
+  }
+
+  function clearMovementInputs() {
+    for (const [direction, sources] of Object.entries(directionInputs)) {
+      sources.clear();
+      const button = touchButtons.find((candidate) => candidate.dataset.direction === direction);
+      if (button) button.classList.remove("is-pressed");
+    }
+  }
+
+  function finishGame() {
+    gameOver = true;
+    gameStarted = false;
+    taxi.phase = "crashed";
+    taxi.velocityX = 0;
+    taxi.velocityY = 0;
+    taxi.throttle = 0;
+    clearMovementInputs();
+    pickupButton.disabled = true;
+    gameOverTitle.textContent = "Taxi out of health";
+    gameOverOverlay.hidden = false;
+    setFlightStatus("Out of health — retry or return to the menu", "damage");
+    gameOverTitle.focus({ preventScroll: true });
+  }
+
+  function applyDamage(normalX, normalY) {
+    if (gameOver || levelCompleted || invulnerabilityTime > 0) return;
+
+    health = Math.max(0, health - 1);
+    invulnerabilityTime = INVULNERABILITY_DURATION;
+    collisionAnimation = {
+      x: taxi.x - normalX * taxi.size * 0.24,
+      y: taxi.y - normalY * taxi.size * 0.24,
+      normalX,
+      normalY,
+      elapsed: 0,
+    };
+    updateHealthDisplay();
+
+    if (health === 0) {
+      finishGame();
+      return;
+    }
+    setFlightStatus(`Taxi damaged! ${health} health remaining — recover briefly`, "damage");
   }
 
   function getWaitingPassenger(platformId) {
@@ -1090,16 +1293,11 @@ export function createEnvironment(
   function resolvePlatformCollisions(previousX, previousY) {
     if (taxi.phase !== "flying") return;
 
-    const halfWidth = taxi.size * 0.47;
-    const halfHeight = taxi.size * 0.3;
-    const previousLeft = previousX - halfWidth;
-    const previousRight = previousX + halfWidth;
-    const previousTop = previousY - halfHeight;
-    const previousBottom = previousY + halfHeight;
-    const taxiLeft = taxi.x - halfWidth;
-    const taxiRight = taxi.x + halfWidth;
-    const taxiTop = taxi.y - halfHeight;
-    const taxiBottom = taxi.y + halfHeight;
+    const previousBounds = getPolygonBounds(
+      getTaxiCollisionPolygon(previousX, previousY, taxi.size, taxi.rotation),
+    );
+    let taxiPolygon = getTaxiCollisionPolygon(taxi.x, taxi.y, taxi.size, taxi.rotation);
+    let taxiBounds = getPolygonBounds(taxiPolygon);
 
     if (taxi.platformContactId) {
       const contactPlatform = getCurrentPlatform(taxi.platformContactId);
@@ -1107,9 +1305,9 @@ export function createEnvironment(
         ? getPlatformBounds(contactPlatform, worldWidth, worldHeight, time)
         : null;
       const stillOnPlatform = contactBounds
-        && Math.abs(taxiBottom - contactBounds.top) <= 4
-        && taxiRight > contactBounds.x - contactBounds.width / 2
-        && taxiLeft < contactBounds.x + contactBounds.width / 2;
+        && Math.abs(taxiBounds.bottom - contactBounds.top) <= 4
+        && taxiBounds.right > contactBounds.x - contactBounds.width / 2
+        && taxiBounds.left < contactBounds.x + contactBounds.width / 2;
       if (!stillOnPlatform) {
         taxi.platformContactId = null;
         taxi.contactLandable = false;
@@ -1121,15 +1319,24 @@ export function createEnvironment(
       const platformLeft = bounds.x - bounds.width / 2;
       const platformRight = bounds.x + bounds.width / 2;
       const platformBottom = bounds.top + bounds.height;
-      const horizontalOverlap = taxiRight > platformLeft && taxiLeft < platformRight;
-      const verticalOverlap = taxiBottom > bounds.top && taxiTop < platformBottom;
+      const platformPolygon = [
+        { x: platformLeft, y: bounds.top },
+        { x: platformRight, y: bounds.top },
+        { x: platformRight, y: platformBottom },
+        { x: platformLeft, y: platformBottom },
+      ];
+      const contact = getPolygonContact(taxiPolygon, platformPolygon);
+      const horizontalOverlap = taxiBounds.right > platformLeft && taxiBounds.left < platformRight;
+      const verticalOverlap = taxiBounds.bottom > bounds.top && taxiBounds.top < platformBottom;
 
-      const crossingTop = previousBottom <= bounds.top + 2
-        && taxiBottom >= bounds.top
+      const crossingTop = contact
+        && previousBounds.bottom <= bounds.top + 2
+        && taxiBounds.bottom >= bounds.top
         && taxi.velocityY >= 0
         && horizontalOverlap;
       if (crossingTop) {
-        const zoneHalfWidth = bounds.zoneWidth / 2 - halfWidth * 0.3;
+        const taxiHalfWidth = Math.max(taxi.x - taxiBounds.left, taxiBounds.right - taxi.x);
+        const zoneHalfWidth = bounds.zoneWidth / 2 - taxiHalfWidth * 0.3;
         const insideLandingZone = Math.abs(taxi.x - bounds.x) <= zoneHalfWidth;
         const impactSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
         const newContact = taxi.platformContactId !== platform.id;
@@ -1137,7 +1344,7 @@ export function createEnvironment(
           taxi.platformContactId = platform.id;
           taxi.contactLandable = impactSpeed <= 140 && Math.abs(taxi.velocityY) <= 120;
         }
-        taxi.y = bounds.top - halfHeight;
+        taxi.y += bounds.top - taxiBounds.bottom;
         taxi.velocityY = 0;
         if (insideLandingZone && taxi.contactLandable && impactSpeed <= 140) {
           beginLanding(platform, bounds);
@@ -1156,48 +1363,67 @@ export function createEnvironment(
         continue;
       }
 
-      const crossingUnderside = previousTop >= platformBottom
-        && taxiTop <= platformBottom
+      const crossingUnderside = contact
+        && previousBounds.top >= platformBottom
+        && taxiBounds.top <= platformBottom
         && taxi.velocityY < 0
         && horizontalOverlap;
       if (crossingUnderside) {
-        taxi.y = platformBottom + halfHeight;
+        taxi.y += platformBottom - taxiBounds.top;
         taxi.velocityY = 0;
         return;
       }
 
-      if (verticalOverlap && previousRight <= platformLeft && taxiRight >= platformLeft) {
-        taxi.x = platformLeft - halfWidth;
+      if (contact && verticalOverlap && previousBounds.right <= platformLeft && taxiBounds.right >= platformLeft) {
+        taxi.x += platformLeft - taxiBounds.right;
         taxi.velocityX = 0;
         return;
       }
-      if (verticalOverlap && previousLeft >= platformRight && taxiLeft <= platformRight) {
-        taxi.x = platformRight + halfWidth;
+      if (contact && verticalOverlap && previousBounds.left >= platformRight && taxiBounds.left <= platformRight) {
+        taxi.x += platformRight - taxiBounds.left;
         taxi.velocityX = 0;
         return;
       }
 
-      if (!horizontalOverlap || !verticalOverlap) continue;
+      if (!contact) continue;
 
-      const overlapX = Math.min(taxiRight - platformLeft, platformRight - taxiLeft);
-      const overlapY = Math.min(taxiBottom - bounds.top, platformBottom - taxiTop);
-      if (overlapX < overlapY) {
-        taxi.x += taxi.x < bounds.x ? -overlapX : overlapX;
-        taxi.velocityX = 0;
-      } else if (taxi.y < bounds.top) {
-        taxi.y = bounds.top - halfHeight;
+      if (contact.normalY < -0.55) {
+        const taxiHalfWidth = Math.max(taxi.x - taxiBounds.left, taxiBounds.right - taxi.x);
+        const zoneHalfWidth = bounds.zoneWidth / 2 - taxiHalfWidth * 0.3;
+        const insideLandingZone = Math.abs(taxi.x - bounds.x) <= zoneHalfWidth;
+        const impactSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
+        if (taxi.platformContactId !== platform.id) {
+          taxi.platformContactId = platform.id;
+          taxi.contactLandable = impactSpeed <= 140 && Math.abs(taxi.velocityY) <= 120;
+        }
+        taxi.y += bounds.top - taxiBounds.bottom;
         taxi.velocityY = 0;
+        if (insideLandingZone && taxi.contactLandable && impactSpeed <= 140) {
+          beginLanding(platform, bounds);
+        } else if (insideLandingZone) {
+          setFlightStatus("Too fast — approach the glowing pad gently", "approach");
+        } else {
+          setFlightStatus("Aim for the glowing center pad", "approach");
+        }
       } else {
-        taxi.y = platformBottom + halfHeight;
-        taxi.velocityY = 0;
+        taxi.x += contact.normalX * (contact.penetration + 0.5);
+        taxi.y += contact.normalY * (contact.penetration + 0.5);
+        const velocityIntoPlatform = taxi.velocityX * contact.normalX + taxi.velocityY * contact.normalY;
+        if (velocityIntoPlatform < 0) {
+          taxi.velocityX -= velocityIntoPlatform * contact.normalX;
+          taxi.velocityY -= velocityIntoPlatform * contact.normalY;
+        }
       }
       return;
     }
 
     for (const platform of platforms) {
       const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
-      const zoneHalfWidth = bounds.zoneWidth / 2 - halfWidth * 0.3;
-      const isOnTop = Math.abs(taxi.y + halfHeight - bounds.top) <= 3;
+      taxiPolygon = getTaxiCollisionPolygon(taxi.x, taxi.y, taxi.size, taxi.rotation);
+      taxiBounds = getPolygonBounds(taxiPolygon);
+      const taxiHalfWidth = Math.max(taxi.x - taxiBounds.left, taxiBounds.right - taxi.x);
+      const zoneHalfWidth = bounds.zoneWidth / 2 - taxiHalfWidth * 0.3;
+      const isOnTop = Math.abs(taxiBounds.bottom - bounds.top) <= 3;
       const insideLandingZone = Math.abs(taxi.x - bounds.x) <= zoneHalfWidth;
       const speed = Math.hypot(taxi.velocityX, taxi.velocityY);
       if (
@@ -1213,27 +1439,43 @@ export function createEnvironment(
     }
   }
 
-  function resolveObstacleCollisions() {
-    const taxiRadius = taxi.size * 0.32;
+  function resolveObstacleCollisions(previousX, previousY) {
+    const destinationX = taxi.x;
+    const destinationY = taxi.y;
+    const travelDistance = Math.hypot(destinationX - previousX, destinationY - previousY);
+    const stepDistance = Math.max(taxi.size * 0.16, 4);
+    const steps = Math.max(1, Math.ceil(travelDistance / stepDistance));
+
     for (const obstacle of obstacles) {
       const obstacleX = obstacle.x * worldWidth;
       const obstacleY = obstacle.y * worldHeight;
-      const combinedRadius = obstacle.radius * worldWidth + taxiRadius;
-      const offsetX = taxi.x - obstacleX;
-      const offsetY = taxi.y - obstacleY;
-      const distance = Math.hypot(offsetX, offsetY);
-      if (distance >= combinedRadius) continue;
+      const obstacleRadius = obstacle.radius * worldWidth;
 
-      const normalX = distance > 0 ? offsetX / distance : 1;
-      const normalY = distance > 0 ? offsetY / distance : 0;
-      taxi.x = obstacleX + normalX * combinedRadius;
-      taxi.y = obstacleY + normalY * combinedRadius;
-      const velocityIntoObstacle = taxi.velocityX * normalX + taxi.velocityY * normalY;
-      if (velocityIntoObstacle < 0) {
-        taxi.velocityX -= velocityIntoObstacle * normalX;
-        taxi.velocityY -= velocityIntoObstacle * normalY;
+      for (let step = 1; step <= steps; step += 1) {
+        const progress = step / steps;
+        const candidateX = previousX + (destinationX - previousX) * progress;
+        const candidateY = previousY + (destinationY - previousY) * progress;
+        const taxiPolygon = getTaxiCollisionPolygon(candidateX, candidateY, taxi.size, taxi.rotation);
+        const contact = getCirclePolygonContact(taxiPolygon, obstacleX, obstacleY, obstacleRadius);
+        if (!contact) continue;
+
+        taxi.x = candidateX + contact.normalX * (contact.penetration + 0.5);
+        taxi.y = candidateY + contact.normalY * (contact.penetration + 0.5);
+        const velocityIntoObstacle = taxi.velocityX * contact.normalX + taxi.velocityY * contact.normalY;
+        if (velocityIntoObstacle < 0) {
+          taxi.velocityX -= velocityIntoObstacle * contact.normalX;
+          taxi.velocityY -= velocityIntoObstacle * contact.normalY;
+        }
+        taxi.velocityX += contact.normalX * 90;
+        taxi.velocityY += contact.normalY * 90;
+
+        if (obstacle.dangerous !== false) {
+          applyDamage(contact.normalX, contact.normalY);
+        } else {
+          setFlightStatus("Obstacle ahead — steer around it", "approach");
+        }
+        return;
       }
-      setFlightStatus("Obstacle ahead — steer around it", "approach");
     }
   }
 
@@ -1339,7 +1581,7 @@ export function createEnvironment(
     const previousY = taxi.y;
     taxi.x += taxi.velocityX * delta;
     taxi.y += taxi.velocityY * delta;
-    resolveObstacleCollisions();
+    resolveObstacleCollisions(previousX, previousY);
     resolvePlatformCollisions(previousX, previousY);
     clampTaxi();
 
@@ -1521,6 +1763,48 @@ export function createEnvironment(
     context.restore();
   }
 
+  function updateCollisionEffects(delta) {
+    if (invulnerabilityTime > 0) {
+      invulnerabilityTime = Math.max(0, invulnerabilityTime - delta);
+      if (invulnerabilityTime === 0) updateHealthDisplay();
+    }
+    if (!collisionAnimation) return;
+    collisionAnimation.elapsed += delta;
+    if (collisionAnimation.elapsed >= COLLISION_ANIMATION_DURATION) collisionAnimation = null;
+  }
+
+  function drawCollisionAnimation(cameraX, cameraY) {
+    if (!motionEnabled || !collisionAnimation) return;
+    const progress = collisionAnimation.elapsed / COLLISION_ANIMATION_DURATION;
+    const alpha = 1 - progress;
+    const radius = 8 + progress * 28;
+
+    context.save();
+    context.translate(
+      width / 2 + collisionAnimation.x - cameraX,
+      height / 2 + collisionAnimation.y - cameraY,
+    );
+    context.rotate(Math.atan2(collisionAnimation.normalY, collisionAnimation.normalX));
+    context.globalAlpha = alpha;
+    context.strokeStyle = "#ff886e";
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.stroke();
+    context.strokeStyle = "#ffe5a0";
+    context.lineWidth = 2;
+    for (let ray = 0; ray < 8; ray += 1) {
+      const angle = (Math.PI * 2 * ray) / 8;
+      const innerRadius = radius * 0.62;
+      const outerRadius = radius + (ray % 2 === 0 ? 11 : 6);
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
+      context.lineTo(Math.cos(angle) * outerRadius, Math.sin(angle) * outerRadius);
+      context.stroke();
+    }
+    context.restore();
+  }
+
   function draw() {
     if (!width || !height) return;
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -1543,7 +1827,8 @@ export function createEnvironment(
     drawPlatforms(cameraX, cameraY);
     drawPassengers(cameraX, cameraY);
     drawExhaust(context, exhaustParticles, cameraX, cameraY, width, height);
-    drawTaxi(context, taxi, time, cameraX, cameraY, width, height);
+    drawTaxi(context, taxi, time, cameraX, cameraY, width, height, invulnerabilityTime, motionEnabled);
+    drawCollisionAnimation(cameraX, cameraY);
   }
 
   function animate(timestamp) {
@@ -1551,9 +1836,10 @@ export function createEnvironment(
     lastFrameTime = timestamp;
     if (motionEnabled) time += delta;
 
+    updateCollisionEffects(delta);
     if (gameStarted) updateTaxi(delta);
     updatePassengerAnimation(delta);
-    if (gameStarted || levelCompleted) updateExhaust(delta);
+    if (gameStarted || levelCompleted || gameOver) updateExhaust(delta);
     camera.targetX = taxi.x + taxi.velocityX * 0.12;
     camera.targetY = taxi.y + taxi.velocityY * 0.12;
     clampCamera();
@@ -1639,6 +1925,7 @@ export function createEnvironment(
 
   return {
     start() {
+      if (gameOver || levelCompleted) return;
       gameStarted = true;
       setFlightStatus("Fly to the glowing start pad and land gently", "flying");
     },

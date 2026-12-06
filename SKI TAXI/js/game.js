@@ -17,6 +17,9 @@ const startLevelButton = document.querySelector("[data-start-level]");
 const completionOverlay = document.querySelector("[data-level-completion]");
 const restartLevelButton = document.querySelector("[data-restart-level]");
 const nextLevelButton = document.querySelector("[data-next-level]");
+const healthDisplay = document.querySelector("[data-health-display]");
+const gameOverOverlay = document.querySelector("[data-game-over-overlay]");
+const retryGameButton = document.querySelector("[data-retry-game]");
 
 if (
   !(canvas instanceof HTMLCanvasElement)
@@ -35,6 +38,9 @@ if (
   || !(completionOverlay instanceof HTMLElement)
   || !(restartLevelButton instanceof HTMLButtonElement)
   || !(nextLevelButton instanceof HTMLButtonElement)
+  || !(healthDisplay instanceof HTMLElement)
+  || !(gameOverOverlay instanceof HTMLElement)
+  || !(retryGameButton instanceof HTMLButtonElement)
 ) {
   throw new Error("Sky Taxi could not initialize its game screen.");
 }
@@ -65,6 +71,8 @@ const environment = createEnvironment(
   pickupButton,
   completionOverlay,
   level.id === 1,
+  healthDisplay,
+  gameOverOverlay,
 );
 
 function startLevel() {
@@ -84,10 +92,12 @@ if (level.id === LEVELS.length) nextLevelButton.textContent = "Main menu";
 if (level.id === 1) startLevelButton.addEventListener("click", startLevel);
 restartLevelButton.addEventListener("click", restartLevel);
 nextLevelButton.addEventListener("click", goToNextLevel);
+retryGameButton.addEventListener("click", restartLevel);
 
 window.addEventListener("pagehide", () => {
   environment.destroy();
   startLevelButton.removeEventListener("click", startLevel);
   restartLevelButton.removeEventListener("click", restartLevel);
   nextLevelButton.removeEventListener("click", goToNextLevel);
+  retryGameButton.removeEventListener("click", restartLevel);
 }, { once: true });

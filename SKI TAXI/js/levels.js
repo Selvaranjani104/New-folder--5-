@@ -25,9 +25,9 @@ export const LEVELS = Object.freeze([
       },
     ],
     obstacles: [
-      { id: "west-cloud-rock", x: 0.32, y: 0.41, radius: 0.018, type: "rock" },
-      { id: "upper-cloud-bank", x: 0.57, y: 0.34, radius: 0.022, type: "cloud" },
-      { id: "east-weather-balloon", x: 0.84, y: 0.46, radius: 0.018, type: "balloon" },
+      { id: "west-cloud-rock", x: 0.32, y: 0.41, radius: 0.018, type: "rock", dangerous: true },
+      { id: "upper-cloud-bank", x: 0.57, y: 0.34, radius: 0.022, type: "cloud", dangerous: true },
+      { id: "east-weather-balloon", x: 0.84, y: 0.46, radius: 0.018, type: "balloon", dangerous: true },
     ],
   },
   {

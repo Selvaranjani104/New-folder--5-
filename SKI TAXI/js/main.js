@@ -71,7 +71,7 @@ const views = {
       <li><span class="instruction-number">03</span><span><strong>Pick up your passenger</strong><small>While safely landed, press E or tap Pick up passenger.</small></span></li>
       <li><span class="instruction-number">04</span><span><strong>Deliver them safely</strong><small>Follow the glowing destination marker, land on that platform, then press E or tap Drop off passenger.</small></span></li>
     </ol>
-    <div class="info-note">Avoid the floating rocks and clouds, and take your time on the landing pads.</div>
+    <div class="info-note">Hazards damage your taxi. Lose all three health points and you will need to retry the level.</div>
   `,
   settings: `
     <div class="screen-topline">

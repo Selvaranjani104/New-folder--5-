@@ -50,6 +50,10 @@
             <span class="hud-stat-icon delivered-icon" aria-hidden="true">✓</span>
             <span><small>Delivered</small><strong data-delivery-count aria-live="polite">0 / 1</strong></span>
           </div>
+          <div class="hud-stat health-stat" data-health-display data-state="healthy">
+            <span class="hud-stat-icon health-icon" aria-hidden="true">♥</span>
+            <span><small>Health</small><strong data-health-value aria-live="polite">3 / 3</strong></span>
+          </div>
         </div>
       </section>
 
@@ -75,7 +79,7 @@
           <h2 id="tutorial-title">Cloud City</h2>
           <p>One passenger is waiting. Fly them safely to the next cloud platform.</p>
           <ol class="briefing-steps">
-            <li><span>01</span><div><strong>Steer gently</strong><small>Use the arrow keys or WASD. Let go to slow down; avoid the floating obstacles.</small></div></li>
+            <li><span>01</span><div><strong>Steer gently</strong><small>Use the arrow keys or WASD. Let go to slow down; hazards damage your taxi, so steer around them.</small></div></li>
             <li><span>02</span><div><strong>Land and pick up</strong><small>Settle on the glowing start pad, then press E or Pick up passenger.</small></div></li>
             <li><span>03</span><div><strong>Follow the marker</strong><small>Fly to the glowing destination platform, land safely, then press E to drop off.</small></div></li>
           </ol>
@@ -95,6 +99,19 @@
             <button class="completion-primary" type="button" data-next-level>Next level</button>
           </div>
           <a class="completion-menu-link" href="index.html">Return to main menu</a>
+        </section>
+      </div>
+
+      <div class="level-overlay game-over-overlay" data-game-over-overlay hidden>
+        <section class="completion-card game-over-card" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+          <span class="completion-star game-over-icon" aria-hidden="true">!</span>
+          <span class="overlay-kicker">FLIGHT OVER</span>
+          <h2 id="game-over-title" data-game-over-title tabindex="-1">Taxi out of health</h2>
+          <p>Your taxi needs a quick repair. Try again and steer clear of the marked hazards.</p>
+          <div class="completion-actions">
+            <button class="completion-primary" type="button" data-retry-game>Retry level</button>
+            <a class="completion-secondary game-over-menu-button" href="index.html">Return to main menu</a>
+          </div>
         </section>
       </div>
     </main>
