@@ -820,6 +820,12 @@ function getLightningPhase(obstacle, atTime) {
   return "idle";
 }
 
+function getLightningStrikeDelay(obstacle, atTime) {
+  const { period, warningDuration, phase } = obstacle.schedule;
+  const cyclePosition = ((atTime + phase) % period + period) % period;
+  return Math.max(0, warningDuration - cyclePosition);
+}
+
 function drawObstacle(context, obstacle, worldWidth, worldHeight, time, hazardTime) {
   const radius = obstacle.radius
     ? obstacle.radius * worldWidth
@@ -872,6 +878,24 @@ function drawObstacle(context, obstacle, worldWidth, worldHeight, time, hazardTi
     context.lineTo(0, barrierHeight / 2);
     context.stroke();
     context.shadowBlur = 0;
+    if (phase === "warning") {
+      const labelY = -barrierHeight / 2 - 27;
+      const pulse = 0.78 + Math.sin(hazardTime * 10) * 0.12;
+      context.globalAlpha = pulse;
+      context.fillStyle = "rgba(73, 54, 35, .9)";
+      context.beginPath();
+      context.roundRect(-51, labelY - 8, 102, 16, 6);
+      context.fill();
+      context.strokeStyle = "#ffd777";
+      context.lineWidth = 1.2;
+      context.stroke();
+      context.fillStyle = "#fff5d8";
+      context.font = '700 8px "Manrope", "Segoe UI", sans-serif';
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(`STRIKE IN ${getLightningStrikeDelay(obstacle, hazardTime).toFixed(1)}s`, 0, labelY);
+      context.globalAlpha = 1;
+    }
   } else if (obstacle.type === "balloon") {
     const balloon = context.createRadialGradient(-radius * 0.25, -radius * 0.3, 1, 0, 0, radius);
     balloon.addColorStop(0, "#ffe8a4");
@@ -1060,10 +1084,59 @@ export function createEnvironment(
         || !Number.isFinite(zone.angle)
         || !Number.isFinite(zone.strength)
         || zone.strength <= 0
+        || (zone.gust !== undefined && (
+          !Number.isFinite(zone.gust)
+          || zone.gust < 0
+          || zone.gust >= 1
+        ))
+        || (zone.directionSwing !== undefined && (
+          !Number.isFinite(zone.directionSwing)
+          || zone.directionSwing < 0
+          || zone.directionSwing > 1
+        ))
       ) {
         throw new Error(`Sky Taxi level "${level.title}" has an invalid wind zone.`);
       }
       windZoneIds.add(zone.id);
+    }
+  }
+  if (level.turbulence !== undefined) {
+    if (!level.turbulence || !Array.isArray(level.turbulence.zones)) {
+      throw new Error(`Sky Taxi level "${level.title}" has invalid turbulence settings.`);
+    }
+    const turbulenceZoneIds = new Set();
+    for (const zone of level.turbulence.zones) {
+      if (
+        !zone
+        || typeof zone.id !== "string"
+        || !zone.id
+        || turbulenceZoneIds.has(zone.id)
+        || typeof zone.label !== "string"
+        || !zone.label
+        || !Number.isFinite(zone.x)
+        || zone.x < 0
+        || zone.x > 1
+        || !Number.isFinite(zone.y)
+        || zone.y < 0
+        || zone.y > 1
+        || !Number.isFinite(zone.width)
+        || zone.width <= 0
+        || zone.width > 1
+        || !Number.isFinite(zone.height)
+        || zone.height <= 0
+        || zone.height > 1
+        || !Number.isFinite(zone.angle)
+        || !Number.isFinite(zone.strength)
+        || zone.strength <= 0
+        || zone.strength > 240
+        || !Number.isFinite(zone.duration)
+        || zone.duration <= 0
+        || zone.duration > 2
+        || !Number.isFinite(zone.phase)
+      ) {
+        throw new Error(`Sky Taxi level "${level.title}" has an invalid turbulence zone.`);
+      }
+      turbulenceZoneIds.add(zone.id);
     }
   }
   if (level.hazardSpeed !== undefined && (
@@ -1093,6 +1166,7 @@ export function createEnvironment(
   const skyTheme = level.sky || {};
   const rainConfig = skyTheme.rain || null;
   const wind = level.wind || null;
+  const turbulenceZones = level.turbulence ? level.turbulence.zones : [];
   const fuelConfig = level.fuel;
   const hazardSpeed = level.hazardSpeed === undefined ? 1 : level.hazardSpeed;
   const missionText = missionIndicator.querySelector("[data-mission-text]");
@@ -1255,6 +1329,11 @@ export function createEnvironment(
   let timerWarningLevel = 0;
   let invulnerabilityTime = 0;
   let collisionAnimation = null;
+  let activeDisturbance = null;
+  let activeTurbulenceZoneId = null;
+  let lightningStatusActive = false;
+  let lightningAlertMessage = "";
+  let deferredFlightStatus = null;
   let aboardCount = 0;
   let deliveredCount = 0;
   let score = 0;
@@ -1309,11 +1388,40 @@ export function createEnvironment(
   updateClockDisplay();
   updateWindIndicator();
 
-  function setFlightStatus(message, state) {
+  function renderFlightStatus(message, state) {
     if (flightStatus.textContent !== message) {
       flightStatus.textContent = message;
     }
     flightStatus.parentElement.dataset.state = state;
+  }
+
+  function setFlightStatus(message, state) {
+    if (lightningStatusActive) {
+      deferredFlightStatus = { message, state };
+      return;
+    }
+    renderFlightStatus(message, state);
+  }
+
+  function setLightningFlightStatus(message, state) {
+    if (!lightningStatusActive) {
+      deferredFlightStatus = {
+        message: flightStatus.textContent,
+        state: flightStatus.parentElement.dataset.state || "flying",
+      };
+      lightningStatusActive = true;
+    }
+    lightningAlertMessage = message;
+    renderFlightStatus(message, state);
+  }
+
+  function clearLightningFlightStatus() {
+    if (!lightningStatusActive) return;
+    lightningStatusActive = false;
+    lightningAlertMessage = "";
+    const previousStatus = deferredFlightStatus;
+    deferredFlightStatus = null;
+    if (previousStatus) renderFlightStatus(previousStatus.message, previousStatus.state);
   }
 
   function updateHealthDisplay() {
@@ -1441,12 +1549,14 @@ export function createEnvironment(
     };
     const failure = failureMessages[reason];
     if (!failure) throw new Error(`Sky Taxi received an unknown mission failure reason "${reason}".`);
+    clearLightningFlightStatus();
     gameOver = true;
     gameStarted = false;
     taxi.phase = "crashed";
     taxi.velocityX = 0;
     taxi.velocityY = 0;
     taxi.throttle = 0;
+    activeDisturbance = null;
     clearMovementInputs();
     pickupButton.disabled = true;
     gameOverTitle.textContent = failure.title;
@@ -1642,24 +1752,41 @@ export function createEnvironment(
     return true;
   }
 
-  function getWindState(atTime = hazardTime, position = taxi) {
-    if (!wind) return null;
+  function getTurbulenceZone(position = taxi) {
     const positionX = position.x / worldWidth;
     const positionY = position.y / worldHeight;
-    const zone = wind.zones
+    return turbulenceZones.find((candidate) => (
+      Math.abs(positionX - candidate.x) <= candidate.width / 2
+      && Math.abs(positionY - candidate.y) <= candidate.height / 2
+    )) || null;
+  }
+
+  function getWindState(atTime = hazardTime, position = taxi) {
+    if (!wind && turbulenceZones.length === 0) return null;
+    const positionX = position.x / worldWidth;
+    const positionY = position.y / worldHeight;
+    const zone = wind && wind.zones
       ? wind.zones.find((candidate) => (
         Math.abs(positionX - candidate.x) <= candidate.width / 2
         && Math.abs(positionY - candidate.y) <= candidate.height / 2
       ))
       : null;
+    const turbulenceZone = getTurbulenceZone(position);
+    if (!wind) return { direction: 0, force: 0, zone: null, turbulenceZone };
     const phase = atTime * wind.gustSpeed + wind.phase;
-    const directionSwing = zone ? Math.min(wind.directionSwing, 0.12) : wind.directionSwing;
+    const directionSwing = zone && zone.directionSwing !== undefined
+      ? zone.directionSwing
+      : zone
+        ? Math.min(wind.directionSwing, 0.12)
+        : wind.directionSwing;
+    const gust = zone && zone.gust !== undefined ? zone.gust : wind.gust;
     const direction = (zone ? zone.angle : wind.angle)
       + Math.sin(atTime * wind.directionSpeed + wind.phase) * directionSwing;
     return {
       direction,
-      force: (zone ? zone.strength : wind.strength) * (1 + Math.sin(phase) * wind.gust),
+      force: (zone ? zone.strength : wind.strength) * (1 + Math.sin(phase) * gust),
       zone,
+      turbulenceZone,
     };
   }
 
@@ -1672,13 +1799,71 @@ export function createEnvironment(
     const direction = directions[directionIndex];
     windArrow.style.transform = `rotate(${windState.direction}rad)`;
     windLabel.textContent = direction;
-    windCaption.textContent = windState.zone ? windState.zone.label : "Wind";
-    const accessibleLabel = windState.zone
-      ? `${windState.zone.label} gust zone pushing ${direction}`
-      : `Wind pushing ${direction}`;
+    windCaption.textContent = windState.turbulenceZone
+      ? `${windState.turbulenceZone.label} turbulence`
+      : windState.zone
+        ? windState.zone.label
+        : "Wind";
+    const accessibleLabel = windState.turbulenceZone
+      ? `${windState.turbulenceZone.label} turbulence; wind pushing ${direction}`
+      : windState.zone
+        ? `${windState.zone.label} gust zone pushing ${direction}`
+        : `Wind pushing ${direction}`;
     if (windDisplay.getAttribute("aria-label") !== accessibleLabel) {
       windDisplay.setAttribute("aria-label", accessibleLabel);
     }
+  }
+
+  function updateLightningWarning() {
+    if (!gameStarted || gameOver || levelCompleted) {
+      clearLightningFlightStatus();
+      return;
+    }
+
+    const activeLightning = obstacles.find((obstacle) => (
+      obstacle.type === "lightning" && getLightningPhase(obstacle, hazardTime) === "active"
+    ));
+    const warningLightning = obstacles.find((obstacle) => (
+      obstacle.type === "lightning" && getLightningPhase(obstacle, hazardTime) === "warning"
+    ));
+    const obstacle = activeLightning || warningLightning;
+    if (!obstacle) {
+      clearLightningFlightStatus();
+      return;
+    }
+
+    const isActive = Boolean(activeLightning);
+    const message = isActive
+      ? "Lightning strike active — stay clear of marked lanes"
+      : `Lightning strike in ${Math.max(1, Math.ceil(getLightningStrikeDelay(obstacle, hazardTime)))}s — clear the marked lane`;
+    if (message === lightningAlertMessage) return;
+    setLightningFlightStatus(message, isActive ? "lightning-active" : "lightning-warning");
+  }
+
+  function updateTurbulence(delta) {
+    const zone = getTurbulenceZone();
+    if (!zone) {
+      activeTurbulenceZoneId = null;
+    } else if (zone.id !== activeTurbulenceZoneId) {
+      activeTurbulenceZoneId = zone.id;
+      activeDisturbance = { zone, elapsed: 0 };
+      setFlightStatus(`${zone.label} turbulence — expect a brief movement drift`, "turbulence");
+    }
+
+    if (!activeDisturbance) return;
+    activeDisturbance.elapsed += delta;
+    if (activeDisturbance.elapsed >= activeDisturbance.zone.duration) {
+      activeDisturbance = null;
+      return;
+    }
+
+    const { zone: disturbanceZone, elapsed } = activeDisturbance;
+    const progress = elapsed / disturbanceZone.duration;
+    const force = disturbanceZone.strength
+      * (1 - progress)
+      * (0.76 + Math.sin(elapsed * 18 + disturbanceZone.phase) * 0.24);
+    taxi.velocityX += Math.cos(disturbanceZone.angle) * force * delta;
+    taxi.velocityY += Math.sin(disturbanceZone.angle) * force * delta;
   }
 
   initializeDeliveryObjectives();
@@ -1749,6 +1934,7 @@ export function createEnvironment(
       : Math.floor(timeRemaining * TIMER_BONUS_PER_SECOND);
     if (timeBonus > 0) awardPoints(timeBonus, "TIME BONUS", taxi.x, taxi.y, true);
 
+    clearLightningFlightStatus();
     levelCompleted = true;
     gameStarted = false;
     const twoStarThreshold = passengers.length * 150;
@@ -1998,6 +2184,9 @@ export function createEnvironment(
   function beginLanding(platform, bounds, impactSpeed) {
     const landingBonus = calculateLandingBonus(bounds, impactSpeed);
     awardPoints(landingBonus, "PRECISE LANDING", taxi.x, taxi.y, true);
+    activeDisturbance = null;
+    const turbulenceZone = getTurbulenceZone();
+    activeTurbulenceZoneId = turbulenceZone ? turbulenceZone.id : null;
     taxi.phase = "landing";
     taxi.phaseTime = 0;
     taxi.landedPlatformId = platform.id;
@@ -2061,14 +2250,25 @@ export function createEnvironment(
         const zoneHalfWidth = bounds.zoneWidth / 2 - taxiHalfWidth * 0.3;
         const insideLandingZone = Math.abs(taxi.x - bounds.x) <= zoneHalfWidth;
         const impactSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
+        const verticalImpactSpeed = Math.abs(taxi.velocityY);
         const newContact = taxi.platformContactId !== platform.id;
         if (newContact) {
           taxi.platformContactId = platform.id;
-          taxi.contactLandable = impactSpeed <= 140 && Math.abs(taxi.velocityY) <= 120;
+          taxi.contactLandable = impactSpeed <= 130 && Math.abs(taxi.velocityY) <= 105;
+        } else if (!taxi.contactLandable && Math.hypot(taxi.velocityX, taxi.velocityY) <= 100) {
+          taxi.contactLandable = true;
         }
         taxi.y += bounds.top - taxiBounds.bottom;
         taxi.velocityY = 0;
-        if (insideLandingZone && taxi.contactLandable && impactSpeed <= 140) {
+        if (insideLandingZone && newContact && verticalImpactSpeed > 105) {
+          taxi.y -= 3;
+          taxi.velocityY = -Math.min(90, verticalImpactSpeed * 0.22);
+          taxi.platformContactId = null;
+          taxi.contactLandable = false;
+          setFlightStatus("Hard landing — ease off and make another approach", "approach");
+          continue;
+        }
+        if (insideLandingZone && taxi.contactLandable && impactSpeed <= 130) {
           beginLanding(platform, bounds, impactSpeed);
         } else {
           if (newContact) taxi.velocityX *= 0.72;
@@ -2114,13 +2314,25 @@ export function createEnvironment(
         const zoneHalfWidth = bounds.zoneWidth / 2 - taxiHalfWidth * 0.3;
         const insideLandingZone = Math.abs(taxi.x - bounds.x) <= zoneHalfWidth;
         const impactSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
-        if (taxi.platformContactId !== platform.id) {
+        const verticalImpactSpeed = Math.abs(taxi.velocityY);
+        const newContact = taxi.platformContactId !== platform.id;
+        if (newContact) {
           taxi.platformContactId = platform.id;
-          taxi.contactLandable = impactSpeed <= 140 && Math.abs(taxi.velocityY) <= 120;
+          taxi.contactLandable = impactSpeed <= 130 && Math.abs(taxi.velocityY) <= 105;
+        } else if (!taxi.contactLandable && Math.hypot(taxi.velocityX, taxi.velocityY) <= 100) {
+          taxi.contactLandable = true;
         }
         taxi.y += bounds.top - taxiBounds.bottom;
         taxi.velocityY = 0;
-        if (insideLandingZone && taxi.contactLandable && impactSpeed <= 140) {
+        if (insideLandingZone && newContact && verticalImpactSpeed > 105) {
+          taxi.y -= 3;
+          taxi.velocityY = -Math.min(90, verticalImpactSpeed * 0.22);
+          taxi.platformContactId = null;
+          taxi.contactLandable = false;
+          setFlightStatus("Hard landing — ease off and make another approach", "approach");
+          return;
+        }
+        if (insideLandingZone && taxi.contactLandable && impactSpeed <= 130) {
           beginLanding(platform, bounds, impactSpeed);
         } else if (insideLandingZone) {
           setFlightStatus("Too fast — approach the glowing pad gently", "approach");
@@ -2195,22 +2407,48 @@ export function createEnvironment(
     const destinationX = taxi.x;
     const destinationY = taxi.y;
     const travelDistance = Math.hypot(destinationX - previousX, destinationY - previousY);
-    const stepDistance = Math.max(taxi.size * 0.16, 4);
-    const taxiSteps = Math.max(1, Math.ceil(travelDistance / stepDistance));
+    const stepDistance = Math.max(taxi.size * 0.1, 3);
+    const sweptBounds = {
+      left: Math.min(previousX, destinationX) - taxi.size * 0.6,
+      right: Math.max(previousX, destinationX) + taxi.size * 0.6,
+      top: Math.min(previousY, destinationY) - taxi.size * 0.6,
+      bottom: Math.max(previousY, destinationY) + taxi.size * 0.6,
+    };
+    let firstCollision = null;
 
     for (const obstacle of obstacles) {
       const isRectObstacle = obstacle.type === "barrier" || obstacle.type === "lightning";
       const obstacleRadius = isRectObstacle ? 0 : obstacle.radius * worldWidth;
       const startPosition = getObstaclePosition(obstacle, previousTime);
       const endPosition = getObstaclePosition(obstacle);
+      const rotation = obstacle.rotation || 0;
+      const halfWidth = isRectObstacle
+        ? Math.abs(Math.cos(rotation)) * obstacle.width * worldWidth / 2
+          + Math.abs(Math.sin(rotation)) * obstacle.height * worldHeight / 2
+        : obstacleRadius;
+      const halfHeight = isRectObstacle
+        ? Math.abs(Math.sin(rotation)) * obstacle.width * worldWidth / 2
+          + Math.abs(Math.cos(rotation)) * obstacle.height * worldHeight / 2
+        : obstacleRadius;
+      const obstacleLeft = Math.min(startPosition.x, endPosition.x) * worldWidth - halfWidth;
+      const obstacleRight = Math.max(startPosition.x, endPosition.x) * worldWidth + halfWidth;
+      const obstacleTop = Math.min(startPosition.y, endPosition.y) * worldHeight - halfHeight;
+      const obstacleBottom = Math.max(startPosition.y, endPosition.y) * worldHeight + halfHeight;
+      if (
+        sweptBounds.right < obstacleLeft
+        || sweptBounds.left > obstacleRight
+        || sweptBounds.bottom < obstacleTop
+        || sweptBounds.top > obstacleBottom
+      ) continue;
       const obstacleTravel = Math.hypot(
         (endPosition.x - startPosition.x) * worldWidth,
         (endPosition.y - startPosition.y) * worldHeight,
       );
-      const steps = Math.max(taxiSteps, Math.ceil(obstacleTravel / stepDistance));
+      const steps = Math.max(1, Math.ceil(Math.max(travelDistance, obstacleTravel) / stepDistance));
 
       for (let step = 1; step <= steps; step += 1) {
         const progress = step / steps;
+        if (firstCollision && progress >= firstCollision.progress) break;
         const stepTime = previousTime + (time - previousTime) * progress;
         const stepHazardTime = previousHazardTime + (hazardTime - previousHazardTime) * progress;
         if (obstacle.type === "lightning" && getLightningPhase(obstacle, stepHazardTime) !== "active") continue;
@@ -2218,33 +2456,52 @@ export function createEnvironment(
         const candidateY = previousY + (destinationY - previousY) * progress;
         const obstaclePosition = getObstaclePosition(obstacle, stepTime);
         const taxiPolygon = getTaxiCollisionPolygon(candidateX, candidateY, taxi.size, taxi.rotation);
+        const taxiBounds = getPolygonBounds(taxiPolygon);
+        const obstacleX = obstaclePosition.x * worldWidth;
+        const obstacleY = obstaclePosition.y * worldHeight;
+        if (
+          taxiBounds.right < obstacleX - halfWidth
+          || taxiBounds.left > obstacleX + halfWidth
+          || taxiBounds.bottom < obstacleY - halfHeight
+          || taxiBounds.top > obstacleY + halfHeight
+        ) continue;
         const contact = isRectObstacle
           ? getPolygonContact(taxiPolygon, getRectObstaclePolygon(obstacle, obstaclePosition))
           : getCirclePolygonContact(
             taxiPolygon,
-            obstaclePosition.x * worldWidth,
-            obstaclePosition.y * worldHeight,
+            obstacleX,
+            obstacleY,
             obstacleRadius,
           );
         if (!contact) continue;
 
-        taxi.x = candidateX + contact.normalX * (contact.penetration + 0.5);
-        taxi.y = candidateY + contact.normalY * (contact.penetration + 0.5);
-        const velocityIntoObstacle = taxi.velocityX * contact.normalX + taxi.velocityY * contact.normalY;
-        if (velocityIntoObstacle < 0) {
-          taxi.velocityX -= velocityIntoObstacle * contact.normalX;
-          taxi.velocityY -= velocityIntoObstacle * contact.normalY;
-        }
-        taxi.velocityX += contact.normalX * 90;
-        taxi.velocityY += contact.normalY * 90;
-
-        if (obstacle.dangerous !== false) {
-          applyDamage(contact.normalX, contact.normalY);
-        } else {
-          setFlightStatus("Obstacle ahead — steer around it", "approach");
-        }
-        return;
+        firstCollision = {
+          obstacle,
+          candidateX,
+          candidateY,
+          contact,
+          progress,
+        };
+        break;
       }
+    }
+
+    if (!firstCollision) return;
+    const { obstacle, candidateX, candidateY, contact } = firstCollision;
+    taxi.x = candidateX + contact.normalX * (contact.penetration + 0.5);
+    taxi.y = candidateY + contact.normalY * (contact.penetration + 0.5);
+    const velocityIntoObstacle = taxi.velocityX * contact.normalX + taxi.velocityY * contact.normalY;
+    if (velocityIntoObstacle < 0) {
+      taxi.velocityX -= velocityIntoObstacle * contact.normalX;
+      taxi.velocityY -= velocityIntoObstacle * contact.normalY;
+    }
+    taxi.velocityX += contact.normalX * 90;
+    taxi.velocityY += contact.normalY * 90;
+
+    if (obstacle.dangerous !== false) {
+      applyDamage(contact.normalX, contact.normalY);
+    } else {
+      setFlightStatus("Obstacle ahead — steer around it", "approach");
     }
   }
 
@@ -2253,11 +2510,6 @@ export function createEnvironment(
     const y = Number(directionInputs.down.size > 0) - Number(directionInputs.up.size > 0);
     const magnitude = Math.hypot(x, y);
     return magnitude ? { x: x / magnitude, y: y / magnitude } : { x: 0, y: 0 };
-  }
-
-  function approach(value, target, amount) {
-    if (value < target) return Math.min(value + amount, target);
-    return Math.max(value - amount, target);
   }
 
   function rotateTaxi(delta) {
@@ -2336,13 +2588,18 @@ export function createEnvironment(
     }
 
     taxi.visualOffsetY = 0;
-    const acceleration = 680;
-    const deceleration = 410;
+    const acceleration = 760;
+    const deceleration = 500;
     const maxSpeed = 340;
 
     if (hasInput) {
-      taxi.velocityX = approach(taxi.velocityX, input.x * maxSpeed, acceleration * delta);
-      taxi.velocityY = approach(taxi.velocityY, input.y * maxSpeed, acceleration * delta);
+      const differenceX = input.x * maxSpeed - taxi.velocityX;
+      const differenceY = input.y * maxSpeed - taxi.velocityY;
+      const difference = Math.hypot(differenceX, differenceY);
+      const accelerationStep = acceleration * delta;
+      const ratio = difference > accelerationStep ? accelerationStep / difference : 1;
+      taxi.velocityX += differenceX * ratio;
+      taxi.velocityY += differenceY * ratio;
     } else {
       const speed = Math.hypot(taxi.velocityX, taxi.velocityY);
       if (speed > 0) {
@@ -2358,6 +2615,7 @@ export function createEnvironment(
       taxi.velocityX += Math.cos(windState.direction) * windState.force * delta;
       taxi.velocityY += Math.sin(windState.direction) * windState.force * delta;
     }
+    updateTurbulence(delta);
 
     const speed = Math.hypot(taxi.velocityX, taxi.velocityY);
     if (speed > maxSpeed) {
@@ -2564,6 +2822,68 @@ export function createEnvironment(
     context.restore();
   }
 
+  function drawTurbulenceZones(cameraX, cameraY) {
+    if (turbulenceZones.length === 0) return;
+
+    context.save();
+    context.translate(width / 2 - cameraX, height / 2 - cameraY);
+    for (const zone of turbulenceZones) {
+      const zoneWidth = zone.width * worldWidth;
+      const zoneHeight = zone.height * worldHeight;
+      const left = zone.x * worldWidth - zoneWidth / 2;
+      const top = zone.y * worldHeight - zoneHeight / 2;
+      context.fillStyle = "rgba(151, 174, 231, .07)";
+      context.fillRect(left, top, zoneWidth, zoneHeight);
+      context.strokeStyle = "rgba(197, 207, 255, .54)";
+      context.lineWidth = 1.5;
+      context.setLineDash([4, 7]);
+      context.strokeRect(left, top, zoneWidth, zoneHeight);
+      context.setLineDash([]);
+      context.fillStyle = "rgba(27, 40, 67, .72)";
+      context.beginPath();
+      context.roundRect(left + 5, top + 5, Math.min(zoneWidth - 10, 112), 15, 6);
+      context.fill();
+      context.fillStyle = "#e7e8ff";
+      context.font = '700 8px "Manrope", "Segoe UI", sans-serif';
+      context.textAlign = "left";
+      context.textBaseline = "middle";
+      context.fillText(`${zone.label.toUpperCase()} TURBULENCE`, left + 10, top + 12.5);
+
+      context.strokeStyle = "rgba(219, 224, 255, .62)";
+      context.lineWidth = 1.4;
+      const directionX = Math.cos(zone.angle);
+      const directionY = Math.sin(zone.angle);
+      for (let streak = 0; streak < 4; streak += 1) {
+        const progress = (time * 0.19 + streak * 0.27) % 1;
+        const x = left + progress * zoneWidth;
+        const y = top + zoneHeight * (0.28 + (streak % 2) * 0.42)
+          + Math.sin(time * 3 + streak) * 5;
+        context.beginPath();
+        context.moveTo(x, y);
+        context.quadraticCurveTo(
+          x + directionX * 11,
+          y + directionY * 11 - 7,
+          x + directionX * 22,
+          y + directionY * 22,
+        );
+        context.stroke();
+      }
+    }
+    context.restore();
+  }
+
+  function drawLightningAtmosphere() {
+    if (!rainConfig) return;
+    const activeLightning = obstacles.some((obstacle) => (
+      obstacle.type === "lightning" && getLightningPhase(obstacle, hazardTime) === "active"
+    ));
+    if (!activeLightning) return;
+    context.save();
+    context.fillStyle = "rgba(215, 235, 255, .07)";
+    context.fillRect(0, 0, width, height);
+    context.restore();
+  }
+
   function syncRainDrops() {
     if (!rainConfig) {
       rainDrops.length = 0;
@@ -2748,11 +3068,30 @@ export function createEnvironment(
     context.restore();
   }
 
+  function drawFlightDisturbance(cameraX, cameraY) {
+    if (!activeDisturbance) return;
+    const progress = activeDisturbance.elapsed / activeDisturbance.zone.duration;
+    context.save();
+    context.translate(width / 2 + taxi.x - cameraX, height / 2 + taxi.y - cameraY);
+    context.rotate(activeDisturbance.zone.angle + Math.sin(time * 16) * 0.18);
+    context.globalAlpha = (1 - progress) * 0.62;
+    context.strokeStyle = "#d9ddff";
+    context.lineWidth = 2;
+    for (let ring = 0; ring < 3; ring += 1) {
+      const radius = taxi.size * (0.48 + ring * 0.16) + Math.sin(time * 18 + ring) * 3;
+      context.beginPath();
+      context.ellipse(0, 0, radius, radius * 0.42, 0, -0.5 + ring * 0.4, 1.8 + ring * 0.4);
+      context.stroke();
+    }
+    context.restore();
+  }
+
   function draw() {
     if (!width || !height) return;
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     context.clearRect(0, 0, width, height);
     drawBackground();
+    drawLightningAtmosphere();
 
     const ambientX = motionEnabled ? Math.sin(time * 0.11) * 12 : 0;
     const ambientY = motionEnabled ? Math.cos(time * 0.13) * 6 : 0;
@@ -2768,11 +3107,13 @@ export function createEnvironment(
     drawCloudLayer(0.43, cameraX, cameraY);
     drawCloudLayer(0.7, cameraX, cameraY);
     drawCloudLayer(0.78, cameraX, cameraY);
+    drawTurbulenceZones(cameraX, cameraY);
     drawObstacles(cameraX, cameraY);
     drawPlatforms(cameraX, cameraY);
     drawPassengers(cameraX, cameraY);
     drawExhaust(context, exhaustParticles, cameraX, cameraY, width, height);
     drawTaxi(context, taxi, time, cameraX, cameraY, width, height, invulnerabilityTime, motionEnabled);
+    drawFlightDisturbance(cameraX, cameraY);
     drawCollisionAnimation(cameraX, cameraY);
     drawRewardAnimations(cameraX, cameraY);
     drawRain();
@@ -2791,6 +3132,7 @@ export function createEnvironment(
 
     updateWindIndicator();
     updateMissionClock(delta);
+    updateLightningWarning();
     updateCollisionEffects(delta);
     updateRewardAnimations(delta);
     if (gameStarted) updateTaxi(delta, previousTime, previousHazardTime);
