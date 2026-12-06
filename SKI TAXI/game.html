@@ -12,7 +12,7 @@
   </head>
   <body>
     <main class="game-shell">
-      <canvas class="environment-canvas" aria-label="A softly animated sky with floating islands, platforms, clouds, and distant mountains"></canvas>
+      <canvas class="environment-canvas" aria-label="A yellow flying taxi cruising through a softly animated sky with floating islands, platforms, clouds, and distant mountains"></canvas>
       <div class="game-vignette" aria-hidden="true"></div>
 
       <header class="game-topbar">
@@ -46,9 +46,17 @@
       </section>
 
       <footer class="environment-footer">
-        <span class="environment-note"><span aria-hidden="true">✦</span> The sky is yours to explore</span>
-        <span class="camera-hint">Drag to look around <span aria-hidden="true">·</span> or use the arrow keys</span>
+        <span class="environment-note"><span aria-hidden="true">✦</span> A little room to roam</span>
+        <span class="keyboard-instructions">Move: arrow keys or WASD</span>
+        <span class="touch-instructions">Press and hold a direction to fly</span>
       </footer>
+
+      <div class="touch-controls" role="group" aria-label="Taxi movement controls">
+        <button class="touch-control control-up" type="button" data-direction="up" aria-label="Fly up">↑</button>
+        <button class="touch-control control-left" type="button" data-direction="left" aria-label="Fly left">←</button>
+        <button class="touch-control control-down" type="button" data-direction="down" aria-label="Fly down">↓</button>
+        <button class="touch-control control-right" type="button" data-direction="right" aria-label="Fly right">→</button>
+      </div>
     </main>
   </body>
 </html>

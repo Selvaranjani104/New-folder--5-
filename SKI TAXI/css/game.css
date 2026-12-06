@@ -198,7 +198,7 @@
   font-weight: 600;
 }
 
-.environment-note, .camera-hint {
+.environment-note, .keyboard-instructions, .touch-instructions {
   padding: 10px 13px;
   border: 1px solid rgba(255,255,255,.55);
   border-radius: 999px;
@@ -208,9 +208,12 @@
 
 .environment-note { color: #527787; }
 .environment-note span { margin-right: 5px; color: #d3a24e; }
-.camera-hint { color: #67818e; }
+.keyboard-instructions, .touch-instructions { color: #67818e; }
+.touch-instructions { display: none; }
 
-@media (max-width: 700px) {
+.touch-controls { display: none; }
+
+@media (max-width: 700px), (pointer: coarse) {
   .game-topbar { top: 14px; grid-template-columns: 1fr auto; gap: 8px; }
   .preview-badge { grid-column: 1 / -1; grid-row: 2; justify-self: start; padding: 7px 10px; font-size: 7px; }
   .game-back { grid-column: 2; grid-row: 1; min-height: 36px; padding: 0 11px; }
@@ -222,8 +225,45 @@
   .hud-stat-icon { width: 26px; height: 26px; border-radius: 9px; font-size: 14px; }
   .hud-stat small { font-size: 8px; }
   .hud-stat strong { font-size: 11px; }
-  .environment-footer { bottom: 14px; flex-direction: column; align-items: flex-start; }
-  .environment-note, .camera-hint { padding: 8px 11px; font-size: 9px; }
+  .environment-footer { right: 156px; bottom: 18px; left: 12px; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 8px; }
+  .environment-note, .keyboard-instructions, .touch-instructions { padding: 7px 9px; font-size: 8px; }
+  .keyboard-instructions { display: none; }
+  .touch-instructions { display: block; }
+  .touch-controls {
+    position: absolute;
+    z-index: 2;
+    right: 17px;
+    bottom: 18px;
+    display: grid;
+    width: 132px;
+    height: 132px;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    gap: 5px;
+    touch-action: none;
+    user-select: none;
+  }
+  .touch-control {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(255,255,255,.8);
+    border-radius: 15px;
+    background: rgba(248,253,255,.72);
+    box-shadow: 0 8px 20px rgba(58,101,123,.12);
+    color: #436a7e;
+    cursor: pointer;
+    font-size: 20px;
+    font-weight: 700;
+    backdrop-filter: blur(12px);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-control:active, .touch-control.is-pressed { transform: scale(.94); background: #ffe4a8; }
+  .control-up { grid-area: 1 / 2; }
+  .control-left { grid-area: 2 / 1; }
+  .control-down { grid-area: 2 / 2; }
+  .control-right { grid-area: 2 / 3; }
 }
 
 @media (max-width: 380px) {
@@ -231,6 +271,8 @@
   .hud-stat { gap: 4px; padding: 8px 6px; }
   .hud-stat-icon { width: 23px; height: 23px; }
   .hud-stat small { font-size: 7px; }
+  .environment-footer { right: 148px; }
+  .touch-controls { right: 12px; width: 124px; height: 124px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

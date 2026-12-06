@@ -24,6 +24,17 @@ const PLATFORMS = [
   { x: 0.55, y: 0.7, width: 0.1, phase: 1.4 },
 ];
 
+const KEY_DIRECTIONS = {
+  arrowleft: "left",
+  a: "left",
+  arrowright: "right",
+  d: "right",
+  arrowup: "up",
+  w: "up",
+  arrowdown: "down",
+  s: "down",
+};
+
 function drawCloud(context, x, y, scale, alpha) {
   context.save();
   context.translate(x, y);
@@ -225,7 +236,167 @@ function drawPlatform(context, platform, worldWidth, worldHeight, viewportWidth,
   context.restore();
 }
 
-export function createEnvironment(canvas, motionPreference) {
+function drawExhaust(context, particles, cameraX, cameraY, width, height) {
+  context.save();
+  context.translate(width / 2 - cameraX, height / 2 - cameraY);
+  for (const particle of particles) {
+    const progress = particle.life / particle.maxLife;
+    const radius = particle.size * (0.7 + (1 - progress) * 1.4);
+    const glow = context.createRadialGradient(particle.x, particle.y, 0, particle.x, particle.y, radius);
+    glow.addColorStop(0, `rgba(255, 246, 207, ${progress * 0.9})`);
+    glow.addColorStop(0.35, `rgba(255, 190, 96, ${progress * 0.65})`);
+    glow.addColorStop(1, "rgba(255, 155, 91, 0)");
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawTaxi(context, taxi, time, cameraX, cameraY, width, height) {
+  const bob = Math.sin(time * 4.2) * 2.2;
+  const scale = taxi.size / 120;
+  const screenX = width / 2 + taxi.x - cameraX;
+  const screenY = height / 2 + taxi.y - cameraY + bob;
+  const enginePulse = 0.58 + Math.sin(time * 17) * 0.16 + taxi.throttle * 0.24;
+
+  context.save();
+  context.translate(screenX, screenY);
+  context.fillStyle = "rgba(54, 100, 120, .2)";
+  context.beginPath();
+  context.ellipse(0, 27 * scale, 48 * scale, 8 * scale, 0, 0, Math.PI * 2);
+  context.fill();
+  context.rotate(taxi.rotation);
+  context.scale(scale, scale);
+
+  const engineGlow = context.createRadialGradient(-52, 4, 1, -52, 4, 21 + enginePulse * 8);
+  engineGlow.addColorStop(0, `rgba(255, 239, 177, ${0.42 + enginePulse * 0.2})`);
+  engineGlow.addColorStop(1, "rgba(255, 177, 82, 0)");
+  context.fillStyle = engineGlow;
+  context.beginPath();
+  context.arc(-52, 4, 25 + enginePulse * 8, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = `rgba(255, 178, 78, ${0.72 + enginePulse * 0.2})`;
+  context.beginPath();
+  context.moveTo(-50, -3);
+  context.lineTo(-50 - (10 + enginePulse * 8), 3);
+  context.lineTo(-50, 9);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = "#e5ad5c";
+  context.beginPath();
+  context.moveTo(-24, 10);
+  context.lineTo(-54, 23);
+  context.lineTo(-11, 18);
+  context.lineTo(1, 8);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#f8d78e";
+  context.beginPath();
+  context.moveTo(20, 9);
+  context.lineTo(52, 20);
+  context.lineTo(25, 17);
+  context.lineTo(12, 7);
+  context.closePath();
+  context.fill();
+
+  const body = context.createLinearGradient(0, -21, 0, 20);
+  body.addColorStop(0, "#ffe595");
+  body.addColorStop(0.62, "#ffd05e");
+  body.addColorStop(1, "#efa744");
+  context.fillStyle = body;
+  context.strokeStyle = "#bd7b39";
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.moveTo(-53, 8);
+  context.lineTo(-48, -5);
+  context.quadraticCurveTo(-45, -10, -35, -10);
+  context.lineTo(-23, -8);
+  context.lineTo(-12, -24);
+  context.quadraticCurveTo(-8, -29, 0, -29);
+  context.lineTo(13, -27);
+  context.quadraticCurveTo(20, -25, 25, -12);
+  context.lineTo(33, -8);
+  context.lineTo(47, -6);
+  context.quadraticCurveTo(54, -3, 55, 6);
+  context.lineTo(50, 15);
+  context.lineTo(-47, 15);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  const glass = context.createLinearGradient(0, -28, 0, -8);
+  glass.addColorStop(0, "#c8f2f4");
+  glass.addColorStop(1, "#72bfd2");
+  context.fillStyle = glass;
+  context.strokeStyle = "rgba(151, 111, 63, .82)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(-18, -9);
+  context.lineTo(-9, -23);
+  context.quadraticCurveTo(-7, -25, -1, -25);
+  context.lineTo(1, -9);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.moveTo(4, -9);
+  context.lineTo(2, -25);
+  context.lineTo(12, -23);
+  context.quadraticCurveTo(17, -21, 21, -9);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  context.fillStyle = "#fff4d2";
+  context.fillRect(-42, -1, 83, 4);
+  for (let x = -37; x < 36; x += 10) {
+    context.fillStyle = "#667b80";
+    context.fillRect(x, -1, 5, 4);
+  }
+
+  context.strokeStyle = "rgba(152, 100, 52, .55)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(14, -5);
+  context.lineTo(14, 14);
+  context.moveTo(-18, -5);
+  context.lineTo(-18, 14);
+  context.stroke();
+
+  for (const wheelX of [-31, 31]) {
+    context.fillStyle = "#506778";
+    context.beginPath();
+    context.arc(wheelX, 15, 9, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#e5edf0";
+    context.beginPath();
+    context.arc(wheelX, 15, 3.5, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.fillStyle = "#fff5d5";
+  context.beginPath();
+  context.ellipse(50, 3, 3, 4, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#c98637";
+  context.beginPath();
+  context.roundRect(-4, -38, 22, 9, 3);
+  context.fill();
+  context.fillStyle = "#fff2c3";
+  context.fillRect(-1, -36, 16, 5);
+  context.fillStyle = "#94642f";
+  context.font = "700 5px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("TAXI", 7, -33.5);
+  context.restore();
+}
+
+export function createEnvironment(canvas, motionPreference, touchControls) {
   const context = canvas.getContext("2d");
   if (!context) {
     throw new Error("Sky Taxi needs a Canvas 2D context to draw its environment.");
@@ -240,14 +411,137 @@ export function createEnvironment(canvas, motionPreference) {
   let lastFrameTime = 0;
   let animationId = 0;
   let motionEnabled = !motionPreference.matches;
-  let isDragging = false;
-  let previousPointer = { x: 0, y: 0 };
-  const pressedKeys = new Set();
+  let exhaustTimer = 0;
+  let taxi = {
+    x: 0,
+    y: 0,
+    velocityX: 0,
+    velocityY: 0,
+    rotation: 0,
+    targetRotation: 0,
+    throttle: 0,
+    size: 0,
+  };
+  const exhaustParticles = [];
+  const directionInputs = {
+    up: new Set(),
+    down: new Set(),
+    left: new Set(),
+    right: new Set(),
+  };
+  const touchButtons = [...touchControls.querySelectorAll("[data-direction]")];
   const camera = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+  function setTaxiSize() {
+    taxi.size = Math.min(120, Math.max(82, width * 0.12));
+  }
 
   function clampCamera() {
     camera.targetX = Math.max(width / 2, Math.min(worldWidth - width / 2, camera.targetX));
     camera.targetY = Math.max(height / 2, Math.min(worldHeight - height / 2, camera.targetY));
+  }
+
+  function clampTaxi() {
+    const margin = taxi.size * 0.6;
+    const minX = Math.min(margin, worldWidth / 2);
+    const maxX = Math.max(minX, worldWidth - margin);
+    const minY = Math.min(margin, worldHeight / 2);
+    const maxY = Math.max(minY, worldHeight - margin);
+    if (taxi.x < minX || taxi.x > maxX) taxi.velocityX = 0;
+    if (taxi.y < minY || taxi.y > maxY) taxi.velocityY = 0;
+    taxi.x = Math.max(minX, Math.min(maxX, taxi.x));
+    taxi.y = Math.max(minY, Math.min(maxY, taxi.y));
+  }
+
+  function readMovementInput() {
+    const x = Number(directionInputs.right.size > 0) - Number(directionInputs.left.size > 0);
+    const y = Number(directionInputs.down.size > 0) - Number(directionInputs.up.size > 0);
+    const magnitude = Math.hypot(x, y);
+    return magnitude ? { x: x / magnitude, y: y / magnitude } : { x: 0, y: 0 };
+  }
+
+  function approach(value, target, amount) {
+    if (value < target) return Math.min(value + amount, target);
+    return Math.max(value - amount, target);
+  }
+
+  function updateTaxi(delta) {
+    const input = readMovementInput();
+    const hasInput = input.x !== 0 || input.y !== 0;
+    const acceleration = 680;
+    const deceleration = 410;
+    const maxSpeed = 340;
+
+    if (hasInput) {
+      taxi.velocityX = approach(taxi.velocityX, input.x * maxSpeed, acceleration * delta);
+      taxi.velocityY = approach(taxi.velocityY, input.y * maxSpeed, acceleration * delta);
+    } else {
+      const speed = Math.hypot(taxi.velocityX, taxi.velocityY);
+      if (speed > 0) {
+        const nextSpeed = Math.max(0, speed - deceleration * delta);
+        const ratio = nextSpeed / speed;
+        taxi.velocityX *= ratio;
+        taxi.velocityY *= ratio;
+      }
+    }
+
+    const speed = Math.hypot(taxi.velocityX, taxi.velocityY);
+    if (speed > maxSpeed) {
+      taxi.velocityX = (taxi.velocityX / speed) * maxSpeed;
+      taxi.velocityY = (taxi.velocityY / speed) * maxSpeed;
+    }
+
+    taxi.x += taxi.velocityX * delta;
+    taxi.y += taxi.velocityY * delta;
+    clampTaxi();
+
+    const currentSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
+    if (hasInput) {
+      taxi.targetRotation = Math.atan2(input.y, input.x);
+    } else if (currentSpeed > 8) {
+      taxi.targetRotation = Math.atan2(taxi.velocityY, taxi.velocityX);
+    }
+    const rotationDelta = Math.atan2(
+      Math.sin(taxi.targetRotation - taxi.rotation),
+      Math.cos(taxi.targetRotation - taxi.rotation),
+    );
+    taxi.rotation += rotationDelta * (1 - Math.exp(-7 * delta));
+    taxi.throttle = Math.max(hasInput ? 0.7 : 0, Math.min(currentSpeed / maxSpeed, 1));
+  }
+
+  function spawnExhaust() {
+    const directionX = Math.cos(taxi.rotation);
+    const directionY = Math.sin(taxi.rotation);
+    const lateral = (Math.random() - 0.5) * 52;
+    exhaustParticles.push({
+      x: taxi.x - directionX * taxi.size * 0.46,
+      y: taxi.y - directionY * taxi.size * 0.46 + lateral * 0.12,
+      velocityX: taxi.velocityX * 0.12 - directionX * (55 + Math.random() * 45) - directionY * lateral,
+      velocityY: taxi.velocityY * 0.12 - directionY * (55 + Math.random() * 45) + directionX * lateral,
+      life: 0.62,
+      maxLife: 0.62,
+      size: 2.5 + Math.random() * 3,
+    });
+  }
+
+  function updateExhaust(delta) {
+    const input = readMovementInput();
+    exhaustTimer -= delta;
+    const emissionInterval = input.x || input.y ? 0.045 : 0.12;
+    while (exhaustTimer <= 0) {
+      spawnExhaust();
+      exhaustTimer += emissionInterval;
+    }
+
+    for (let index = exhaustParticles.length - 1; index >= 0; index -= 1) {
+      const particle = exhaustParticles[index];
+      particle.life -= delta;
+      particle.x += particle.velocityX * delta;
+      particle.y += particle.velocityY * delta;
+      particle.velocityX *= Math.max(0, 1 - delta * 1.8);
+      particle.velocityY *= Math.max(0, 1 - delta * 1.8);
+      if (particle.life <= 0) exhaustParticles.splice(index, 1);
+    }
   }
 
   function resize() {
@@ -264,17 +558,33 @@ export function createEnvironment(canvas, motionPreference) {
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    setTaxiSize();
 
     if (!oldWorldWidth || !oldWorldHeight) {
       camera.x = worldWidth / 2;
       camera.y = worldHeight / 2;
       camera.targetX = camera.x;
       camera.targetY = camera.y;
+      taxi = {
+        x: worldWidth / 2,
+        y: worldHeight / 2,
+        velocityX: 0,
+        velocityY: 0,
+        rotation: 0,
+        targetRotation: 0,
+        throttle: 0,
+        size: taxi.size,
+      };
     } else {
       camera.targetX *= worldWidth / oldWorldWidth;
       camera.targetY *= worldHeight / oldWorldHeight;
       camera.x *= worldWidth / oldWorldWidth;
       camera.y *= worldHeight / oldWorldHeight;
+      taxi.x *= worldWidth / oldWorldWidth;
+      taxi.y *= worldHeight / oldWorldHeight;
+      taxi.velocityX *= worldWidth / oldWorldWidth;
+      taxi.velocityY *= worldHeight / oldWorldHeight;
+      clampTaxi();
       clampCamera();
     }
     draw();
@@ -357,6 +667,8 @@ export function createEnvironment(canvas, motionPreference) {
     drawCloudLayer(0.43, cameraX, cameraY);
     drawCloudLayer(0.7, cameraX, cameraY);
     drawCloudLayer(0.78, cameraX, cameraY);
+    drawExhaust(context, exhaustParticles, cameraX, cameraY, width, height);
+    drawTaxi(context, taxi, time, cameraX, cameraY, width, height);
   }
 
   function animate(timestamp) {
@@ -364,11 +676,10 @@ export function createEnvironment(canvas, motionPreference) {
     lastFrameTime = timestamp;
     if (motionEnabled) time += delta;
 
-    const cameraSpeed = 520 * delta;
-    if (pressedKeys.has("ArrowLeft")) camera.targetX -= cameraSpeed;
-    if (pressedKeys.has("ArrowRight")) camera.targetX += cameraSpeed;
-    if (pressedKeys.has("ArrowUp")) camera.targetY -= cameraSpeed;
-    if (pressedKeys.has("ArrowDown")) camera.targetY += cameraSpeed;
+    updateTaxi(delta);
+    updateExhaust(delta);
+    camera.targetX = taxi.x + taxi.velocityX * 0.12;
+    camera.targetY = taxi.y + taxi.velocityY * 0.12;
     clampCamera();
 
     const easing = 1 - Math.exp(-5 * delta);
@@ -378,37 +689,46 @@ export function createEnvironment(canvas, motionPreference) {
     animationId = window.requestAnimationFrame(animate);
   }
 
-  function handlePointerDown(event) {
-    if (event.button !== 0 && event.pointerType === "mouse") return;
-    isDragging = true;
-    previousPointer = { x: event.clientX, y: event.clientY };
-    canvas.setPointerCapture(event.pointerId);
+  function handleTouchDown(event) {
+    const button = event.currentTarget;
+    const direction = button.dataset.direction;
+    if (!directionInputs[direction]) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    directionInputs[direction].add(`touch-${event.pointerId}`);
+    button.classList.add("is-pressed");
   }
 
-  function handlePointerMove(event) {
-    if (!isDragging) return;
-    camera.targetX -= event.clientX - previousPointer.x;
-    camera.targetY -= event.clientY - previousPointer.y;
-    previousPointer = { x: event.clientX, y: event.clientY };
-    clampCamera();
-  }
-
-  function handlePointerUp() {
-    isDragging = false;
+  function handleTouchUp(event) {
+    const button = event.currentTarget;
+    const direction = button.dataset.direction;
+    if (!directionInputs[direction]) return;
+    directionInputs[direction].delete(`touch-${event.pointerId}`);
+    if (![...directionInputs[direction]].some((source) => source.startsWith("touch-"))) {
+      button.classList.remove("is-pressed");
+    }
   }
 
   function handleKeyDown(event) {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const key = event.key.toLowerCase();
+    const direction = KEY_DIRECTIONS[key];
+    if (!direction) return;
     event.preventDefault();
-    pressedKeys.add(event.key);
+    directionInputs[direction].add(`keyboard-${key}`);
   }
 
   function handleKeyUp(event) {
-    pressedKeys.delete(event.key);
+    const key = event.key.toLowerCase();
+    const direction = KEY_DIRECTIONS[key];
+    if (direction) directionInputs[direction].delete(`keyboard-${key}`);
   }
 
   function handleWindowBlur() {
-    pressedKeys.clear();
+    for (const direction of Object.values(directionInputs)) {
+      for (const source of direction) {
+        if (source.startsWith("keyboard-")) direction.delete(source);
+      }
+    }
   }
 
   function handleMotionChange(event) {
@@ -419,10 +739,12 @@ export function createEnvironment(canvas, motionPreference) {
     }
   }
 
-  canvas.addEventListener("pointerdown", handlePointerDown);
-  canvas.addEventListener("pointermove", handlePointerMove);
-  canvas.addEventListener("pointerup", handlePointerUp);
-  canvas.addEventListener("pointercancel", handlePointerUp);
+  for (const button of touchButtons) {
+    button.addEventListener("pointerdown", handleTouchDown);
+    button.addEventListener("pointerup", handleTouchUp);
+    button.addEventListener("pointercancel", handleTouchUp);
+    button.addEventListener("lostpointercapture", handleTouchUp);
+  }
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", handleWindowBlur);
@@ -434,10 +756,12 @@ export function createEnvironment(canvas, motionPreference) {
   return {
     destroy() {
       window.cancelAnimationFrame(animationId);
-      canvas.removeEventListener("pointerdown", handlePointerDown);
-      canvas.removeEventListener("pointermove", handlePointerMove);
-      canvas.removeEventListener("pointerup", handlePointerUp);
-      canvas.removeEventListener("pointercancel", handlePointerUp);
+      for (const button of touchButtons) {
+        button.removeEventListener("pointerdown", handleTouchDown);
+        button.removeEventListener("pointerup", handleTouchUp);
+        button.removeEventListener("pointercancel", handleTouchUp);
+        button.removeEventListener("lostpointercapture", handleTouchUp);
+      }
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("blur", handleWindowBlur);
