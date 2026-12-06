@@ -72,8 +72,6 @@ export function createSky(canvas, motionPreference) {
     else draw();
   }
 
-  const handlePreferenceChange = (event) => setMotionEnabled(!event.matches);
-  motionPreference.addEventListener("change", handlePreferenceChange);
   window.addEventListener("resize", resize);
   resize();
   if (isMoving) animate();
@@ -83,7 +81,6 @@ export function createSky(canvas, motionPreference) {
     destroy() {
       window.cancelAnimationFrame(animationId);
       window.removeEventListener("resize", resize);
-      motionPreference.removeEventListener("change", handlePreferenceChange);
     },
   };
 }

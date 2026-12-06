@@ -27,7 +27,16 @@ const storedControls = localStorage.getItem("sky-taxi.controls");
 let controlsPreference = storedControls === "touch" ? "touch" : "keyboard";
 let transitionTimeout;
 
-sky.setMotionEnabled(motionEnabled && !motionPreference.matches);
+function applyMotionPreference() {
+  sky.setMotionEnabled(motionEnabled && !motionPreference.matches);
+  const motionToggle = modalContent.querySelector('[data-preference="motion"]');
+  if (motionToggle instanceof HTMLInputElement) {
+    motionToggle.checked = motionEnabled && !motionPreference.matches;
+  }
+}
+
+applyMotionPreference();
+motionPreference.addEventListener("change", applyMotionPreference);
 
 const levelMarkup = LEVELS.map((level) => `
   <div class="level-row">
@@ -156,7 +165,7 @@ modalContent.addEventListener("change", (event) => {
   } else if (target.dataset.preference === "motion") {
     motionEnabled = target.checked;
     localStorage.setItem("sky-taxi.motion", String(motionEnabled));
-    sky.setMotionEnabled(motionEnabled && !motionPreference.matches);
+    applyMotionPreference();
   } else if (target.matches("[data-controls]")) {
     controlsPreference = target.value;
     localStorage.setItem("sky-taxi.controls", controlsPreference);
@@ -178,4 +187,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && dialog.open) dialog.close();
 });
 
-window.addEventListener("pagehide", () => sky.destroy(), { once: true });
+window.addEventListener("pagehide", () => {
+  sky.destroy();
+  motionPreference.removeEventListener("change", applyMotionPreference);
+}, { once: true });
