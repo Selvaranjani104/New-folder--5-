@@ -17,13 +17,6 @@ const ISLANDS = [
   { x: 0.43, y: 0.78, width: 0.24, trees: 3, seed: 5 },
 ];
 
-const PLATFORMS = [
-  { x: 0.41, y: 0.45, width: 0.105, phase: 0.7 },
-  { x: 0.61, y: 0.49, width: 0.12, phase: 2.2 },
-  { x: 0.77, y: 0.51, width: 0.09, phase: 4.1 },
-  { x: 0.55, y: 0.7, width: 0.1, phase: 1.4 },
-];
-
 const KEY_DIRECTIONS = {
   arrowleft: "left",
   a: "left",
@@ -203,37 +196,114 @@ function drawIsland(context, island, worldWidth, worldHeight, viewportWidth, vie
   context.restore();
 }
 
-function drawPlatform(context, platform, worldWidth, worldHeight, viewportWidth, viewportHeight, time, cameraX, cameraY) {
-  const x = platform.x * worldWidth;
-  const y = platform.y * worldHeight + Math.sin(time * 1.1 + platform.phase) * 5;
-  const width = platform.width * worldWidth;
-
+function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, time, cameraX, cameraY, landed) {
+  const { x, top, width, zoneWidth } = bounds;
+  const pulse = 0.72 + Math.sin(time * 3 + platform.phase) * 0.18;
   context.save();
   context.translate(viewportWidth / 2 - cameraX, viewportHeight / 2 - cameraY);
-  context.translate(x, y);
+  context.translate(x, top);
   context.fillStyle = "rgba(62, 103, 119, .16)";
   context.beginPath();
-  context.ellipse(0, 15, width * 0.56, 6, 0, 0, Math.PI * 2);
+  context.ellipse(0, 28, width * 0.58, 7, 0, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = "#9e8569";
+
+  if (platform.material === "cloud") {
+    drawCloud(context, 0, 12, width / 235, 0.88);
+    context.fillStyle = "#8abac7";
+    context.beginPath();
+    context.roundRect(-width * 0.43, 2, width * 0.86, 20, 10);
+    context.fill();
+    context.fillStyle = "#f4ffff";
+    context.beginPath();
+    context.roundRect(-width * 0.45, -2, width * 0.9, 12, 6);
+    context.fill();
+    context.strokeStyle = "rgba(155, 204, 207, .8)";
+    context.lineWidth = 1.4;
+    context.beginPath();
+    context.moveTo(-width * 0.37, 3);
+    context.quadraticCurveTo(0, -1, width * 0.37, 3);
+    context.stroke();
+  } else {
+    const stone = context.createLinearGradient(0, 5, 0, 32);
+    stone.addColorStop(0, "#a68a6e");
+    stone.addColorStop(1, "#6f7d7a");
+    context.fillStyle = stone;
+    context.beginPath();
+    context.moveTo(-width * 0.43, 4);
+    context.lineTo(-width * 0.33, 18);
+    context.lineTo(-width * 0.19, 28);
+    context.lineTo(-width * 0.08, 23);
+    context.lineTo(0, 34);
+    context.lineTo(width * 0.13, 23);
+    context.lineTo(width * 0.28, 29);
+    context.lineTo(width * 0.4, 17);
+    context.lineTo(width * 0.44, 4);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#8ab88d";
+    context.beginPath();
+    context.ellipse(0, 3, width * 0.47, 8, 0, Math.PI, Math.PI * 2);
+    context.lineTo(width * 0.45, 6);
+    context.quadraticCurveTo(0, 15, -width * 0.45, 6);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "rgba(224, 240, 191, .65)";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.ellipse(0, 3, width * 0.4, 5, 0, Math.PI, Math.PI * 2);
+    context.stroke();
+  }
+
+  const zone = context.createLinearGradient(0, -4, 0, 8);
+  zone.addColorStop(0, `rgba(222, 255, 227, ${0.72 + pulse * 0.2})`);
+  zone.addColorStop(1, `rgba(99, 194, 154, ${0.22 + pulse * 0.15})`);
   context.beginPath();
-  context.moveTo(-width / 2, -3);
-  context.lineTo(-width * 0.42, 8);
-  context.lineTo(width * 0.42, 8);
-  context.lineTo(width / 2, -3);
-  context.closePath();
+  context.fillStyle = zone;
+  context.roundRect(-zoneWidth / 2, -3, zoneWidth, 9, 5);
   context.fill();
-  context.fillStyle = "#e7c994";
+  context.strokeStyle = `rgba(247, 255, 233, ${0.78 + pulse * 0.2})`;
+  context.lineWidth = 1.5;
+  context.setLineDash([5, 4]);
   context.beginPath();
-  context.roundRect(-width / 2, -8, width, 10, 4);
-  context.fill();
-  context.strokeStyle = "rgba(255,255,255,.55)";
-  context.lineWidth = 1;
-  context.beginPath();
-  context.moveTo(-width * 0.38, -4);
-  context.lineTo(width * 0.38, -4);
+  context.roundRect(-zoneWidth / 2 + 3, -2, zoneWidth - 6, 7, 4);
   context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = "#f7ffe2";
+  context.beginPath();
+  context.ellipse(0, 1, 4, 2.5, 0, 0, Math.PI * 2);
+  context.fill();
+
+  if (!landed) {
+    const beaconGlow = context.createRadialGradient(0, -37, 1, 0, -37, 17 + pulse * 5);
+    beaconGlow.addColorStop(0, `rgba(245, 255, 194, ${0.82 * pulse})`);
+    beaconGlow.addColorStop(1, "rgba(133, 217, 155, 0)");
+    context.fillStyle = beaconGlow;
+    context.beginPath();
+    context.arc(0, -37, 22, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = `rgba(244, 255, 218, ${0.55 + pulse * 0.3})`;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(0, -27);
+    context.lineTo(0, -17);
+    context.stroke();
+    context.fillStyle = "#f7ffd0";
+    context.beginPath();
+    context.arc(0, -31, 4 + pulse, 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
+}
+
+function getPlatformBounds(platform, worldWidth, worldHeight, time) {
+  const width = platform.width * worldWidth;
+  return {
+    x: platform.x * worldWidth,
+    top: platform.y * worldHeight + Math.sin(time * 1.1 + platform.phase) * 3,
+    width,
+    height: 24,
+    zoneWidth: width * platform.zoneRatio,
+  };
 }
 
 function drawExhaust(context, particles, cameraX, cameraY, width, height) {
@@ -255,10 +325,10 @@ function drawExhaust(context, particles, cameraX, cameraY, width, height) {
 }
 
 function drawTaxi(context, taxi, time, cameraX, cameraY, width, height) {
-  const bob = Math.sin(time * 4.2) * 2.2;
+  const bob = taxi.phase === "landed" ? 0 : Math.sin(time * 4.2) * 2.2;
   const scale = taxi.size / 120;
   const screenX = width / 2 + taxi.x - cameraX;
-  const screenY = height / 2 + taxi.y - cameraY + bob;
+  const screenY = height / 2 + taxi.y - cameraY + bob + taxi.visualOffsetY;
   const enginePulse = 0.58 + Math.sin(time * 17) * 0.16 + taxi.throttle * 0.24;
 
   context.save();
@@ -396,10 +466,16 @@ function drawTaxi(context, taxi, time, cameraX, cameraY, width, height) {
   context.restore();
 }
 
-export function createEnvironment(canvas, motionPreference, touchControls) {
+export function createEnvironment(canvas, motionPreference, touchControls, level, flightStatus) {
   const context = canvas.getContext("2d");
   if (!context) {
     throw new Error("Sky Taxi needs a Canvas 2D context to draw its environment.");
+  }
+  if (!Array.isArray(level.platforms) || level.platforms.length === 0) {
+    throw new Error(`Sky Taxi level "${level.title}" needs at least one landing platform.`);
+  }
+  if (!(flightStatus instanceof HTMLElement)) {
+    throw new Error("Sky Taxi could not initialize its flight status display.");
   }
 
   let width = 0;
@@ -421,6 +497,12 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
     targetRotation: 0,
     throttle: 0,
     size: 0,
+    phase: "flying",
+    phaseTime: 0,
+    visualOffsetY: 0,
+    landedPlatformId: null,
+    platformContactId: null,
+    contactLandable: false,
   };
   const exhaustParticles = [];
   const directionInputs = {
@@ -430,7 +512,15 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
     right: new Set(),
   };
   const touchButtons = [...touchControls.querySelectorAll("[data-direction]")];
+  const platforms = level.platforms;
   const camera = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+  function setFlightStatus(message, state) {
+    if (flightStatus.textContent !== message) {
+      flightStatus.textContent = message;
+    }
+    flightStatus.parentElement.dataset.state = state;
+  }
 
   function setTaxiSize() {
     taxi.size = Math.min(120, Math.max(82, width * 0.12));
@@ -453,6 +543,157 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
     taxi.y = Math.max(minY, Math.min(maxY, taxi.y));
   }
 
+  function getCurrentPlatform(platformId) {
+    return platforms.find((platform) => platform.id === platformId);
+  }
+
+  function updatePlatformRideHeight() {
+    if (taxi.phase === "flying") return;
+    const platform = getCurrentPlatform(taxi.landedPlatformId);
+    if (!platform) return;
+    const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+    taxi.y = bounds.top - taxi.size * 0.3;
+  }
+
+  function beginLanding(platform, bounds) {
+    taxi.phase = "landing";
+    taxi.phaseTime = 0;
+    taxi.landedPlatformId = platform.id;
+    taxi.platformContactId = null;
+    taxi.contactLandable = false;
+    taxi.y = bounds.top - taxi.size * 0.3;
+    taxi.velocityX = 0;
+    taxi.velocityY = 0;
+    taxi.targetRotation = 0;
+    setFlightStatus("Landing gently…", "landing");
+  }
+
+  function resolvePlatformCollisions(previousX, previousY) {
+    if (taxi.phase !== "flying") return;
+
+    const halfWidth = taxi.size * 0.47;
+    const halfHeight = taxi.size * 0.3;
+    const previousLeft = previousX - halfWidth;
+    const previousRight = previousX + halfWidth;
+    const previousTop = previousY - halfHeight;
+    const previousBottom = previousY + halfHeight;
+    const taxiLeft = taxi.x - halfWidth;
+    const taxiRight = taxi.x + halfWidth;
+    const taxiTop = taxi.y - halfHeight;
+    const taxiBottom = taxi.y + halfHeight;
+
+    if (taxi.platformContactId) {
+      const contactPlatform = getCurrentPlatform(taxi.platformContactId);
+      const contactBounds = contactPlatform
+        ? getPlatformBounds(contactPlatform, worldWidth, worldHeight, time)
+        : null;
+      const stillOnPlatform = contactBounds
+        && Math.abs(taxiBottom - contactBounds.top) <= 4
+        && taxiRight > contactBounds.x - contactBounds.width / 2
+        && taxiLeft < contactBounds.x + contactBounds.width / 2;
+      if (!stillOnPlatform) {
+        taxi.platformContactId = null;
+        taxi.contactLandable = false;
+      }
+    }
+
+    for (const platform of platforms) {
+      const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+      const platformLeft = bounds.x - bounds.width / 2;
+      const platformRight = bounds.x + bounds.width / 2;
+      const platformBottom = bounds.top + bounds.height;
+      const horizontalOverlap = taxiRight > platformLeft && taxiLeft < platformRight;
+      const verticalOverlap = taxiBottom > bounds.top && taxiTop < platformBottom;
+
+      const crossingTop = previousBottom <= bounds.top + 2
+        && taxiBottom >= bounds.top
+        && taxi.velocityY >= 0
+        && horizontalOverlap;
+      if (crossingTop) {
+        const zoneHalfWidth = bounds.zoneWidth / 2 - halfWidth * 0.3;
+        const insideLandingZone = Math.abs(taxi.x - bounds.x) <= zoneHalfWidth;
+        const impactSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
+        const newContact = taxi.platformContactId !== platform.id;
+        if (newContact) {
+          taxi.platformContactId = platform.id;
+          taxi.contactLandable = impactSpeed <= 140 && Math.abs(taxi.velocityY) <= 120;
+        }
+        taxi.y = bounds.top - halfHeight;
+        taxi.velocityY = 0;
+        if (insideLandingZone && taxi.contactLandable && impactSpeed <= 140) {
+          beginLanding(platform, bounds);
+        } else {
+          if (newContact) taxi.velocityX *= 0.72;
+          if (insideLandingZone) {
+            const message = taxi.contactLandable
+              ? "Ease off to land softly on the glowing pad"
+              : "Too fast — steer clear and approach the glowing pad gently";
+            setFlightStatus(message, "approach");
+          } else {
+            setFlightStatus("Aim for the glowing center pad", "approach");
+          }
+        }
+        if (taxi.phase !== "flying") return;
+        continue;
+      }
+
+      const crossingUnderside = previousTop >= platformBottom
+        && taxiTop <= platformBottom
+        && taxi.velocityY < 0
+        && horizontalOverlap;
+      if (crossingUnderside) {
+        taxi.y = platformBottom + halfHeight;
+        taxi.velocityY = 0;
+        return;
+      }
+
+      if (verticalOverlap && previousRight <= platformLeft && taxiRight >= platformLeft) {
+        taxi.x = platformLeft - halfWidth;
+        taxi.velocityX = 0;
+        return;
+      }
+      if (verticalOverlap && previousLeft >= platformRight && taxiLeft <= platformRight) {
+        taxi.x = platformRight + halfWidth;
+        taxi.velocityX = 0;
+        return;
+      }
+
+      if (!horizontalOverlap || !verticalOverlap) continue;
+
+      const overlapX = Math.min(taxiRight - platformLeft, platformRight - taxiLeft);
+      const overlapY = Math.min(taxiBottom - bounds.top, platformBottom - taxiTop);
+      if (overlapX < overlapY) {
+        taxi.x += taxi.x < bounds.x ? -overlapX : overlapX;
+        taxi.velocityX = 0;
+      } else if (taxi.y < bounds.top) {
+        taxi.y = bounds.top - halfHeight;
+        taxi.velocityY = 0;
+      } else {
+        taxi.y = platformBottom + halfHeight;
+        taxi.velocityY = 0;
+      }
+      return;
+    }
+
+    for (const platform of platforms) {
+      const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+      const zoneHalfWidth = bounds.zoneWidth / 2 - halfWidth * 0.3;
+      const isOnTop = Math.abs(taxi.y + halfHeight - bounds.top) <= 3;
+      const insideLandingZone = Math.abs(taxi.x - bounds.x) <= zoneHalfWidth;
+      const speed = Math.hypot(taxi.velocityX, taxi.velocityY);
+      if (
+        isOnTop
+        && insideLandingZone
+        && taxi.platformContactId === platform.id
+        && taxi.contactLandable
+        && speed <= 115
+      ) {
+        beginLanding(platform, bounds);
+        return;
+      }
+    }
+  }
+
   function readMovementInput() {
     const x = Number(directionInputs.right.size > 0) - Number(directionInputs.left.size > 0);
     const y = Number(directionInputs.down.size > 0) - Number(directionInputs.up.size > 0);
@@ -465,9 +706,66 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
     return Math.max(value - amount, target);
   }
 
+  function rotateTaxi(delta) {
+    const rotationDelta = Math.atan2(
+      Math.sin(taxi.targetRotation - taxi.rotation),
+      Math.cos(taxi.targetRotation - taxi.rotation),
+    );
+    taxi.rotation += rotationDelta * (1 - Math.exp(-7 * delta));
+  }
+
   function updateTaxi(delta) {
     const input = readMovementInput();
     const hasInput = input.x !== 0 || input.y !== 0;
+    if (taxi.phase !== "flying") {
+      updatePlatformRideHeight();
+      taxi.velocityX = 0;
+      taxi.velocityY = 0;
+      taxi.throttle = taxi.phase === "taking-off" ? 1 : 0;
+
+      if (taxi.phase === "landing") {
+        taxi.phaseTime += delta;
+        const progress = Math.min(taxi.phaseTime / 0.55, 1);
+        taxi.visualOffsetY = -14 * (1 - progress) + Math.sin(progress * Math.PI * 2) * 3 * (1 - progress);
+        taxi.targetRotation = 0;
+        rotateTaxi(delta);
+        if (progress === 1) {
+          taxi.phase = "landed";
+          taxi.visualOffsetY = 0;
+          setFlightStatus("Landed safely — press a direction to take off", "landed");
+        }
+      } else if (taxi.phase === "landed") {
+        taxi.visualOffsetY = 0;
+        if (hasInput) {
+          taxi.phase = "taking-off";
+          taxi.phaseTime = 0;
+          taxi.targetRotation = Math.atan2(input.y, input.x);
+          setFlightStatus("Taking off…", "takeoff");
+        }
+      } else if (taxi.phase === "taking-off") {
+        taxi.phaseTime += delta;
+        const progress = Math.min(taxi.phaseTime / 0.48, 1);
+        taxi.visualOffsetY = -30 * Math.sin(progress * Math.PI / 2);
+        if (hasInput) taxi.targetRotation = Math.atan2(input.y, input.x);
+        rotateTaxi(delta);
+        if (progress === 1) {
+          taxi.phase = "flying";
+          taxi.phaseTime = 0;
+          taxi.y -= 30;
+          taxi.visualOffsetY = 0;
+          taxi.landedPlatformId = null;
+          taxi.platformContactId = null;
+          taxi.contactLandable = false;
+          taxi.velocityX = input.x * 90;
+          taxi.velocityY = input.y * 90 - 70;
+          taxi.targetRotation = Math.atan2(taxi.velocityY, taxi.velocityX);
+          setFlightStatus("Back in the sky — find another glowing pad", "flying");
+        }
+      }
+      return;
+    }
+
+    taxi.visualOffsetY = 0;
     const acceleration = 680;
     const deceleration = 410;
     const maxSpeed = 340;
@@ -491,8 +789,11 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
       taxi.velocityY = (taxi.velocityY / speed) * maxSpeed;
     }
 
+    const previousX = taxi.x;
+    const previousY = taxi.y;
     taxi.x += taxi.velocityX * delta;
     taxi.y += taxi.velocityY * delta;
+    resolvePlatformCollisions(previousX, previousY);
     clampTaxi();
 
     const currentSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
@@ -501,11 +802,7 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
     } else if (currentSpeed > 8) {
       taxi.targetRotation = Math.atan2(taxi.velocityY, taxi.velocityX);
     }
-    const rotationDelta = Math.atan2(
-      Math.sin(taxi.targetRotation - taxi.rotation),
-      Math.cos(taxi.targetRotation - taxi.rotation),
-    );
-    taxi.rotation += rotationDelta * (1 - Math.exp(-7 * delta));
+    rotateTaxi(delta);
     taxi.throttle = Math.max(hasInput ? 0.7 : 0, Math.min(currentSpeed / maxSpeed, 1));
   }
 
@@ -574,6 +871,12 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
         targetRotation: 0,
         throttle: 0,
         size: taxi.size,
+        phase: "flying",
+        phaseTime: 0,
+        visualOffsetY: 0,
+        landedPlatformId: null,
+        platformContactId: null,
+        contactLandable: false,
       };
     } else {
       camera.targetX *= worldWidth / oldWorldWidth;
@@ -643,8 +946,19 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
   }
 
   function drawPlatforms(cameraX, cameraY) {
-    for (const platform of PLATFORMS) {
-      drawPlatform(context, platform, worldWidth, worldHeight, width, height, time, cameraX, cameraY);
+    for (const platform of platforms) {
+      const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+      drawPlatform(
+        context,
+        platform,
+        bounds,
+        width,
+        height,
+        time,
+        cameraX,
+        cameraY,
+        taxi.landedPlatformId === platform.id,
+      );
     }
   }
 
@@ -663,10 +977,10 @@ export function createEnvironment(canvas, motionPreference, touchControls) {
     drawCloudLayer(0.2, cameraX, cameraY);
     drawCloudLayer(0.24, cameraX, cameraY);
     drawIslands(cameraX, cameraY);
-    drawPlatforms(cameraX, cameraY);
     drawCloudLayer(0.43, cameraX, cameraY);
     drawCloudLayer(0.7, cameraX, cameraY);
     drawCloudLayer(0.78, cameraX, cameraY);
+    drawPlatforms(cameraX, cameraY);
     drawExhaust(context, exhaustParticles, cameraX, cameraY, width, height);
     drawTaxi(context, taxi, time, cameraX, cameraY, width, height);
   }

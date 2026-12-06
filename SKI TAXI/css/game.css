@@ -207,7 +207,9 @@
 }
 
 .environment-note { color: #527787; }
-.environment-note span { margin-right: 5px; color: #d3a24e; }
+.environment-note > span:first-child { margin-right: 5px; color: #d3a24e; }
+.environment-note[data-state="landed"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
+.environment-note[data-state="approach"] { border-color: rgba(227, 192, 119, .72); background: rgba(255, 249, 229, .76); color: #8a6b3f; }
 .keyboard-instructions, .touch-instructions { color: #67818e; }
 .touch-instructions { display: none; }
 

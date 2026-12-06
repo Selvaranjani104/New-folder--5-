@@ -26,8 +26,8 @@
 
       <section class="game-hud" aria-label="Flight status">
         <div class="hud-level">
-          <span class="hud-kicker">LEVEL 01</span>
-          <strong>First Flight</strong>
+          <span class="hud-kicker" data-level-number>LEVEL 01</span>
+          <strong data-level-title>First Flight</strong>
         </div>
         <div class="hud-metrics">
           <div class="hud-stat">
@@ -46,9 +46,9 @@
       </section>
 
       <footer class="environment-footer">
-        <span class="environment-note"><span aria-hidden="true">✦</span> A little room to roam</span>
-        <span class="keyboard-instructions">Move: arrow keys or WASD</span>
-        <span class="touch-instructions">Press and hold a direction to fly</span>
+        <span class="environment-note"><span aria-hidden="true">✦</span><span data-flight-status role="status" aria-live="polite">Glowing pads mark safe landings</span></span>
+        <span class="keyboard-instructions">Arrows / WASD to fly · land gently</span>
+        <span class="touch-instructions">Steer slowly onto the glowing pads</span>
       </footer>
 
       <div class="touch-controls" role="group" aria-label="Taxi movement controls">
