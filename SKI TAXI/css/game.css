@@ -541,6 +541,39 @@
 }
 .game-over-icon { border-color: rgba(220, 125, 112, .52); background: #ffebe6; color: #b45b52; }
 .game-over-menu-button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.completion-overlay[data-variant="final-victory"] {
+  background: radial-gradient(circle at 50% 24%, rgba(255, 218, 133, .42), rgba(42, 34, 73, .72));
+}
+.completion-overlay[data-variant="final-victory"] .completion-card {
+  border-color: rgba(241, 202, 119, .94);
+  background: linear-gradient(145deg, rgba(255, 253, 240, .98), rgba(255, 241, 207, .97));
+  box-shadow: 0 28px 100px rgba(32, 30, 65, .38), 0 0 38px rgba(255, 211, 111, .24);
+}
+.completion-overlay[data-variant="final-victory"] .completion-star {
+  border-color: rgba(218, 169, 69, .78);
+  background: radial-gradient(circle at 35% 25%, #fff8d8, #f3cb73 72%);
+  color: #835b2d;
+  animation: final-crown-glow 1.8s ease-in-out infinite;
+}
+.completion-overlay[data-variant="final-victory"] .overlay-kicker { color: #9c743d; }
+.completion-overlay[data-variant="final-victory"] .completion-card h2 {
+  color: #72512d;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, .76);
+}
+.completion-overlay[data-variant="final-victory"] .completion-reward {
+  border-color: rgba(224, 185, 97, .68);
+  background: rgba(255, 247, 220, .88);
+  color: #876538;
+}
+.completion-overlay[data-variant="final-victory"] .completion-reward strong { color: #8e632b; }
+.completion-overlay[data-variant="final-victory"] .completion-primary {
+  background: linear-gradient(135deg, #f5d276, #e6a83f);
+  color: #563e20;
+}
+@keyframes final-crown-glow {
+  0%, 100% { transform: translateY(0); box-shadow: 0 8px 20px rgba(184, 128, 45, .16); }
+  50% { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(184, 128, 45, .3); }
+}
 
 @media (max-width: 700px), (pointer: coarse) {
   .game-topbar { top: 14px; grid-template-columns: 1fr auto; gap: 8px; }
@@ -627,6 +660,10 @@
   .level-overlay { padding: 13px; }
   .tutorial-card, .completion-card { padding: 20px 17px; border-radius: 20px; }
   .completion-actions { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .completion-overlay[data-variant="final-victory"] .completion-star { animation: none; }
 }
 
 @media (max-width: 380px) {

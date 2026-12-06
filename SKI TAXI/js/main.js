@@ -68,9 +68,9 @@ const views = {
       <p class="modal-kicker">YOUR ADVENTURE AWAITS</p>
     </div>
     <h2 id="dialog-title">Pick your destination</h2>
-    <p class="modal-description">Fly Cloud City, Windy Sky, Sky Highway, or brave the storm over Storm Valley.</p>
+    <p class="modal-description">Fly Cloud City, Windy Sky, Sky Highway, Storm Valley, and the final challenge in the Sky Kingdom.</p>
     <div class="level-list">${levelMarkup}</div>
-    <div class="info-note">Storm Valley brings timed lightning and strong wind zones. Use fuel stops and watch the wind indicator.</div>
+    <div class="info-note">The Sky Kingdom is the final challenge: complete four royal deliveries through lightning, gusts, and turbulence.</div>
     <a class="environment-preview-link" href="game.html?level=1" data-environment-preview>Play Cloud City <span aria-hidden="true">↗</span></a>
     ${additionalLevelLinks}
   `,
@@ -87,7 +87,7 @@ const views = {
       <li><span class="instruction-number">03</span><span><strong>Pick up your passenger</strong><small>While safely landed, press E or tap Pick up passenger.</small></span></li>
       <li><span class="instruction-number">04</span><span><strong>Deliver them safely</strong><small>Follow the glowing destination marker, land on that platform, then press E or tap Drop off passenger.</small></span></li>
     </ol>
-    <div class="info-note">Hazards damage your taxi. Lose all three health points and you will need to retry. In Windy Sky, watch the wind indicator and correct for gusts.</div>
+    <div class="info-note">Hazards damage your taxi. Later levels combine strong gusts, turbulence, and timed lightning; follow strike warnings and refuel at marked platforms.</div>
   `,
   settings: `
     <div class="screen-topline">

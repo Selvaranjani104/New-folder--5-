@@ -209,6 +209,79 @@ function drawIsland(context, island, worldWidth, worldHeight, viewportWidth, vie
   context.restore();
 }
 
+function drawCastlePlatform(context, width, time, phase) {
+  drawCloud(context, 0, 17, width / 235, 0.76, "#f5d894", "#fff2c9");
+
+  const island = context.createLinearGradient(0, 5, 0, 42);
+  island.addColorStop(0, "#f3d48f");
+  island.addColorStop(0.52, "#c89b5d");
+  island.addColorStop(1, "#8c6881");
+  context.fillStyle = island;
+  context.beginPath();
+  context.moveTo(-width * 0.46, 2);
+  context.lineTo(width * 0.46, 2);
+  context.lineTo(width * 0.34, 20);
+  context.lineTo(width * 0.18, 30);
+  context.lineTo(width * 0.08, 26);
+  context.lineTo(0, 42);
+  context.lineTo(-width * 0.16, 29);
+  context.lineTo(-width * 0.31, 32);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = "#f4dfa7";
+  context.beginPath();
+  context.roundRect(-width * 0.46, -3, width * 0.92, 12, 5);
+  context.fill();
+  context.strokeStyle = "rgba(255, 249, 218, .92)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(-width * 0.42, 0);
+  context.lineTo(width * 0.42, 0);
+  context.stroke();
+
+  const towerWidth = Math.max(15, Math.min(24, width * 0.1));
+  const towerHeight = 28 + Math.sin(phase * 2) * 3;
+  const towerGradient = context.createLinearGradient(0, -towerHeight, 0, 0);
+  towerGradient.addColorStop(0, "#fff0bc");
+  towerGradient.addColorStop(1, "#d4a75d");
+  for (const side of [-1, 1]) {
+    const towerX = side * width * 0.32;
+    context.fillStyle = towerGradient;
+    context.beginPath();
+    context.roundRect(towerX - towerWidth / 2, -towerHeight, towerWidth, towerHeight + 2, 4);
+    context.fill();
+    context.strokeStyle = "rgba(255, 250, 221, .9)";
+    context.lineWidth = 1.4;
+    context.stroke();
+    context.fillStyle = "#bd8d4e";
+    context.beginPath();
+    context.moveTo(towerX - towerWidth * 0.64, -towerHeight + 2);
+    context.lineTo(towerX, -towerHeight - 14);
+    context.lineTo(towerX + towerWidth * 0.64, -towerHeight + 2);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "#ffe6a3";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(towerX, -towerHeight - 13);
+    context.lineTo(towerX, -towerHeight - 23);
+    context.stroke();
+    const flagWave = Math.sin(time * 3 + phase + side) * 3;
+    context.fillStyle = side < 0 ? "#cb6e64" : "#6e77a7";
+    context.beginPath();
+    context.moveTo(towerX, -towerHeight - 22);
+    context.lineTo(towerX + side * (11 + flagWave), -towerHeight - 19);
+    context.lineTo(towerX, -towerHeight - 13);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#fff1bd";
+    context.beginPath();
+    context.roundRect(towerX - 2, -towerHeight + 11, 4, 8, 2);
+    context.fill();
+  }
+}
+
 function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, time, cameraX, cameraY, landed, checkpointActive) {
   const { x, top, width, zoneWidth } = bounds;
   const pulse = 0.72 + Math.sin(time * 3 + platform.phase) * 0.18;
@@ -236,6 +309,8 @@ function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, 
     context.moveTo(-width * 0.37, 3);
     context.quadraticCurveTo(0, -1, width * 0.37, 3);
     context.stroke();
+  } else if (platform.material === "castle") {
+    drawCastlePlatform(context, width, time, platform.phase);
   } else {
     const stone = context.createLinearGradient(0, 5, 0, 32);
     stone.addColorStop(0, "#a68a6e");
@@ -267,21 +342,28 @@ function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, 
     context.stroke();
   }
 
+  const isCastle = platform.material === "castle";
   const zone = context.createLinearGradient(0, -4, 0, 8);
-  zone.addColorStop(0, `rgba(222, 255, 227, ${0.72 + pulse * 0.2})`);
-  zone.addColorStop(1, `rgba(99, 194, 154, ${0.22 + pulse * 0.15})`);
+  zone.addColorStop(0, isCastle
+    ? `rgba(255, 245, 196, ${0.78 + pulse * 0.18})`
+    : `rgba(222, 255, 227, ${0.72 + pulse * 0.2})`);
+  zone.addColorStop(1, isCastle
+    ? `rgba(222, 165, 69, ${0.3 + pulse * 0.18})`
+    : `rgba(99, 194, 154, ${0.22 + pulse * 0.15})`);
   context.beginPath();
   context.fillStyle = zone;
   context.roundRect(-zoneWidth / 2, -3, zoneWidth, 9, 5);
   context.fill();
-  context.strokeStyle = `rgba(247, 255, 233, ${0.78 + pulse * 0.2})`;
+  context.strokeStyle = isCastle
+    ? `rgba(255, 251, 224, ${0.82 + pulse * 0.16})`
+    : `rgba(247, 255, 233, ${0.78 + pulse * 0.2})`;
   context.lineWidth = 1.5;
   context.setLineDash([5, 4]);
   context.beginPath();
   context.roundRect(-zoneWidth / 2 + 3, -2, zoneWidth - 6, 7, 4);
   context.stroke();
   context.setLineDash([]);
-  context.fillStyle = "#f7ffe2";
+  context.fillStyle = isCastle ? "#fff6d8" : "#f7ffe2";
   context.beginPath();
   context.ellipse(0, 1, 4, 2.5, 0, 0, Math.PI * 2);
   context.fill();
@@ -308,7 +390,9 @@ function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, 
   if (platform.checkpoint) {
     const markerX = width * 0.34;
     const markerY = -30;
-    const markerColor = checkpointActive ? "#4caa91" : "#71aebe";
+    const markerColor = checkpointActive
+      ? isCastle ? "#c7953f" : "#4caa91"
+      : isCastle ? "#dfb85e" : "#71aebe";
     context.strokeStyle = `rgba(235, 255, 249, ${0.62 + pulse * 0.3})`;
     context.lineWidth = 2;
     context.beginPath();
@@ -331,7 +415,9 @@ function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, 
     context.fillText("CP", markerX, markerY - 12);
   }
   if (platform.fuelStation) {
-    const stationX = -width * 0.34;
+    const stationX = isCastle
+      ? (platform.checkpoint ? -1 : 1) * width * 0.34
+      : -width * 0.34;
     context.fillStyle = "rgba(241, 252, 240, .96)";
     context.beginPath();
     context.roundRect(stationX - 18, -41, 36, 13, 6);
@@ -1177,6 +1263,8 @@ export function createEnvironment(
   const actionLabel = pickupButton.querySelector("[data-action-label]");
   const completionTitle = completionOverlay.querySelector("[data-completion-title]");
   const completionMessage = completionOverlay.querySelector("[data-completion-message]");
+  const completionKicker = completionOverlay.querySelector("[data-completion-kicker]");
+  const completionIcon = completionOverlay.querySelector("[data-completion-icon]");
   const completionReward = completionOverlay.querySelector("[data-completion-reward]");
   const finalScore = completionOverlay.querySelector("[data-final-score]");
   const bestScore = completionOverlay.querySelector("[data-best-score]");
@@ -1196,6 +1284,8 @@ export function createEnvironment(
     || !(actionLabel instanceof HTMLElement)
     || !(completionTitle instanceof HTMLElement)
     || !(completionMessage instanceof HTMLElement)
+    || !(completionKicker instanceof HTMLElement)
+    || !(completionIcon instanceof HTMLElement)
     || !(completionReward instanceof HTMLElement)
     || !(finalScore instanceof HTMLElement)
     || !(bestScore instanceof HTMLElement)
@@ -1948,10 +2038,18 @@ export function createEnvironment(
       setFlightStatus("Mission complete, but progress could not be saved.", "save-error");
     }
 
-    completionTitle.textContent = `${level.title} complete!`;
-    completionMessage.textContent = passengers.length === 1
-      ? "Your passenger made it home safely. Beautiful flying!"
-      : "Every passenger made it home safely. Beautiful flying!";
+    const finalVictory = level.id === 5;
+    completionOverlay.dataset.variant = finalVictory ? "final-victory" : "level-complete";
+    completionIcon.textContent = finalVictory ? "♛" : "✦";
+    completionKicker.textContent = finalVictory ? "GRAND FINALE · SKY TAXI CHAMPION" : "FLIGHT COMPLETE";
+    completionTitle.textContent = finalVictory
+      ? "The Sky Kingdom Is Yours!"
+      : `${level.title} complete!`;
+    completionMessage.textContent = finalVictory
+      ? "All four royal deliveries are complete. The kingdom is united, and every passenger is safely home."
+      : passengers.length === 1
+        ? "Your passenger made it home safely. Beautiful flying!"
+        : "Every passenger made it home safely. Beautiful flying!";
     if (!savedProgress) {
       completionMessage.textContent += " Your score could not be saved on this device.";
     }
