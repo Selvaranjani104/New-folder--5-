@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#a9d8ec">
     <meta name="description" content="Explore the floating islands and cloud paths of Sky Taxi.">
-    <title>First Flight — SKY TAXI</title>
+    <title>Cloud City — SKY TAXI</title>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/game.css">
     <script type="module" src="js/game.js"></script>
@@ -20,16 +20,17 @@
           <span class="game-brand-mark" aria-hidden="true">✦</span>
           <span>SKY TAXI</span>
         </a>
-        <span class="preview-badge"><span aria-hidden="true"></span> ENVIRONMENT PREVIEW</span>
+        <span class="preview-badge"><span aria-hidden="true"></span><span data-game-mode>ENVIRONMENT PREVIEW</span></span>
         <a class="game-back" href="index.html"><span aria-hidden="true">←</span> Main menu</a>
       </header>
 
       <section class="game-hud" aria-label="Flight status">
         <div class="hud-level">
           <span class="hud-kicker" data-level-number>LEVEL 01</span>
-          <strong data-level-title>First Flight</strong>
+          <strong data-level-title>Cloud City</strong>
           <span class="mission-indicator" data-mission-indicator data-state="active" role="status" aria-live="polite">
-            <span aria-hidden="true">✦</span><span data-mission-text>0 / 3 delivered</span>
+            <span aria-hidden="true">✦</span><span data-mission-text>0 / 1 delivered</span>
+            <span class="mission-progress-track" aria-hidden="true"><span data-level-progress></span></span>
           </span>
         </div>
         <div class="hud-metrics">
@@ -47,7 +48,7 @@
           </div>
           <div class="hud-stat">
             <span class="hud-stat-icon delivered-icon" aria-hidden="true">✓</span>
-            <span><small>Delivered</small><strong data-delivery-count aria-live="polite">0 / 3</strong></span>
+            <span><small>Delivered</small><strong data-delivery-count aria-live="polite">0 / 1</strong></span>
           </div>
         </div>
       </section>
@@ -66,6 +67,35 @@
         <button class="touch-control control-left" type="button" data-direction="left" aria-label="Fly left">←</button>
         <button class="touch-control control-down" type="button" data-direction="down" aria-label="Fly down">↓</button>
         <button class="touch-control control-right" type="button" data-direction="right" aria-label="Fly right">→</button>
+      </div>
+
+      <div class="level-overlay tutorial-overlay" data-tutorial-overlay hidden>
+        <section class="tutorial-card" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+          <span class="overlay-kicker">LEVEL 01 · YOUR FIRST FLIGHT</span>
+          <h2 id="tutorial-title">Cloud City</h2>
+          <p>One passenger is waiting. Fly them safely to the next cloud platform.</p>
+          <ol class="briefing-steps">
+            <li><span>01</span><div><strong>Steer gently</strong><small>Use the arrow keys or WASD. Let go to slow down; avoid the floating obstacles.</small></div></li>
+            <li><span>02</span><div><strong>Land and pick up</strong><small>Settle on the glowing start pad, then press E or Pick up passenger.</small></div></li>
+            <li><span>03</span><div><strong>Follow the marker</strong><small>Fly to the glowing destination platform, land safely, then press E to drop off.</small></div></li>
+          </ol>
+          <button class="level-start-button" type="button" data-start-level>Start Cloud City</button>
+        </section>
+      </div>
+
+      <div class="level-overlay completion-overlay" data-level-completion hidden>
+        <section class="completion-card" role="dialog" aria-modal="true" aria-labelledby="completion-title">
+          <span class="completion-star" aria-hidden="true">✦</span>
+          <span class="overlay-kicker">FLIGHT COMPLETE</span>
+          <h2 id="completion-title" data-completion-title tabindex="-1">Cloud City complete!</h2>
+          <p>Your passenger made it home safely. Beautiful flying!</p>
+          <div class="completion-reward"><span>Taxi reward</span><strong data-completion-reward>+100 points</strong></div>
+          <div class="completion-actions">
+            <button class="completion-secondary" type="button" data-restart-level>Restart level</button>
+            <button class="completion-primary" type="button" data-next-level>Next level</button>
+          </div>
+          <a class="completion-menu-link" href="index.html">Return to main menu</a>
+        </section>
       </div>
     </main>
   </body>

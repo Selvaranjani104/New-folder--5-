@@ -81,7 +81,7 @@
   backdrop-filter: blur(12px);
 }
 
-.preview-badge > span {
+.preview-badge > span:first-child {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -204,6 +204,22 @@
 .mission-indicator > span:first-child { color: #c28a37; }
 .mission-indicator[data-state="complete"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .84); color: #477a60; }
 .mission-indicator[data-state="complete"] > span:first-child { color: #4a9a71; }
+.mission-progress-track {
+  width: 42px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(169, 185, 164, .34);
+}
+.mission-progress-track > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #d3a24e;
+  transition: width .35s ease, background .25s ease;
+}
+.mission-indicator[data-state="complete"] .mission-progress-track > span { background: #57a47b; }
 
 .environment-footer {
   bottom: 25px;
@@ -275,6 +291,143 @@
   font-size: 9px;
 }
 
+.level-overlay {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(40, 76, 96, .28);
+  backdrop-filter: blur(7px);
+}
+.level-overlay[hidden] { display: none; }
+.tutorial-card, .completion-card {
+  width: min(460px, 100%);
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+  padding: clamp(22px, 4vw, 34px);
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 24px;
+  background: rgba(251, 255, 255, .94);
+  box-shadow: 0 25px 80px rgba(34, 79, 101, .24);
+  text-align: center;
+}
+.overlay-kicker {
+  display: block;
+  color: #829ba3;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+.tutorial-card h2, .completion-card h2 {
+  margin: 8px 0 0;
+  color: #34576a;
+  font-family: Manrope, "Segoe UI", sans-serif;
+  font-size: clamp(25px, 5vw, 34px);
+  letter-spacing: -.05em;
+}
+.tutorial-card > p, .completion-card > p {
+  margin: 10px 0 0;
+  color: #6b8490;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.briefing-steps {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.briefing-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 12px;
+  border: 1px solid #e6efec;
+  border-radius: 13px;
+  background: rgba(255,255,255,.82);
+}
+.briefing-steps li > span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 8px;
+  background: #fff2d6;
+  color: #a77a39;
+  font-size: 9px;
+  font-weight: 800;
+}
+.briefing-steps li > div { display: grid; gap: 3px; }
+.briefing-steps strong { color: #425f6d; font-size: 11px; }
+.briefing-steps small { color: #81969d; font-size: 10px; line-height: 1.45; }
+.level-start-button, .completion-primary, .completion-secondary {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 13px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.level-start-button, .completion-primary {
+  background: linear-gradient(135deg, #ffdb82, #f3b44c);
+  color: #553d20;
+  box-shadow: 0 8px 19px rgba(184,128,45,.16);
+}
+.level-start-button { width: 100%; }
+.completion-primary, .completion-secondary { flex: 1; }
+.completion-secondary { border: 1px solid #dfeae7; background: #fff; color: #587687; }
+.level-start-button:hover, .completion-primary:hover, .completion-secondary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 19px rgba(58,101,123,.14);
+}
+.level-start-button:focus-visible, .completion-primary:focus-visible, .completion-secondary:focus-visible,
+.completion-menu-link:focus-visible { outline: 3px solid #4d94aa; outline-offset: 3px; }
+.completion-card { width: min(420px, 100%); padding-top: 30px; }
+.completion-star {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  margin: 0 auto 13px;
+  border: 1px solid rgba(232, 193, 113, .6);
+  border-radius: 18px;
+  background: #fff4d8;
+  color: #bd8a3d;
+  font-size: 24px;
+  box-shadow: 0 8px 20px rgba(184,128,45,.12);
+}
+.completion-reward {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0;
+  padding: 13px 15px;
+  border: 1px solid rgba(136, 197, 151, .48);
+  border-radius: 13px;
+  background: rgba(237, 251, 233, .72);
+  color: #64806d;
+  font-size: 11px;
+  font-weight: 700;
+}
+.completion-reward strong { color: #477a60; font-size: 15px; }
+.completion-actions { display: flex; gap: 9px; }
+.completion-menu-link {
+  display: inline-block;
+  margin-top: 17px;
+  color: #6b8795;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 @media (max-width: 700px), (pointer: coarse) {
   .game-topbar { top: 14px; grid-template-columns: 1fr auto; gap: 8px; }
   .preview-badge { grid-column: 1 / -1; grid-row: 2; justify-self: start; padding: 7px 10px; font-size: 7px; }
@@ -283,6 +436,7 @@
   .hud-level { min-width: 0; width: max-content; padding: 10px 14px; }
   .hud-level strong { font-size: 13px; }
   .mission-indicator { padding: 4px 7px; font-size: 7px; }
+  .mission-progress-track { width: 34px; }
   .hud-metrics { justify-content: space-between; }
   .hud-stat { min-width: 0; flex: 1; gap: 6px; padding: 9px 8px; }
   .hud-stat-icon { width: 26px; height: 26px; border-radius: 9px; font-size: 14px; }
@@ -329,6 +483,12 @@
   .control-left { grid-area: 2 / 1; }
   .control-down { grid-area: 2 / 2; }
   .control-right { grid-area: 2 / 3; }
+}
+
+@media (max-width: 430px) {
+  .level-overlay { padding: 13px; }
+  .tutorial-card, .completion-card { padding: 20px 17px; border-radius: 20px; }
+  .completion-actions { flex-direction: column; }
 }
 
 @media (max-width: 380px) {

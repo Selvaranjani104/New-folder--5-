@@ -1,13 +1,33 @@
 export const LEVELS = Object.freeze([
   {
     id: 1,
-    title: "First Flight",
-    status: "Coming soon",
+    title: "Cloud City",
+    status: "Playable",
     platforms: [
-      { id: "cloud-dock", x: 0.34, y: 0.56, width: 0.15, material: "cloud", zoneRatio: 0.56, phase: 0.4, passenger: { offset: -0.24, destination: "meadow-pad" } },
-      { id: "meadow-pad", x: 0.5, y: 0.58, width: 0.17, material: "island", zoneRatio: 0.58, phase: 1.2, passenger: { offset: 0.22, destination: "sunrise-perch" } },
-      { id: "sunrise-perch", x: 0.7, y: 0.48, width: 0.14, material: "cloud", zoneRatio: 0.54, phase: 2.4, passenger: { offset: -0.2, destination: "garden-stop" } },
-      { id: "garden-stop", x: 0.83, y: 0.64, width: 0.16, material: "island", zoneRatio: 0.56, phase: 3.1 },
+      {
+        id: "cloud-city-start",
+        x: 0.5,
+        y: 0.55,
+        width: 0.13,
+        material: "cloud",
+        zoneRatio: 0.72,
+        phase: 0.4,
+        passenger: { offset: -0.2, destination: "cloud-city-arrival" },
+      },
+      {
+        id: "cloud-city-arrival",
+        x: 0.66,
+        y: 0.55,
+        width: 0.13,
+        material: "island",
+        zoneRatio: 0.72,
+        phase: 1.2,
+      },
+    ],
+    obstacles: [
+      { id: "west-cloud-rock", x: 0.32, y: 0.41, radius: 0.018, type: "rock" },
+      { id: "upper-cloud-bank", x: 0.57, y: 0.34, radius: 0.022, type: "cloud" },
+      { id: "east-weather-balloon", x: 0.84, y: 0.46, radius: 0.018, type: "balloon" },
     ],
   },
   {

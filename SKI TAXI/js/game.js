@@ -11,6 +11,12 @@ const deliveryCount = document.querySelector("[data-delivery-count]");
 const score = document.querySelector("[data-score]");
 const missionIndicator = document.querySelector("[data-mission-indicator]");
 const pickupButton = document.querySelector("[data-pickup]");
+const gameMode = document.querySelector("[data-game-mode]");
+const tutorialOverlay = document.querySelector("[data-tutorial-overlay]");
+const startLevelButton = document.querySelector("[data-start-level]");
+const completionOverlay = document.querySelector("[data-level-completion]");
+const restartLevelButton = document.querySelector("[data-restart-level]");
+const nextLevelButton = document.querySelector("[data-next-level]");
 
 if (
   !(canvas instanceof HTMLCanvasElement)
@@ -23,8 +29,14 @@ if (
   || !(score instanceof HTMLElement)
   || !(missionIndicator instanceof HTMLElement)
   || !(pickupButton instanceof HTMLButtonElement)
+  || !(gameMode instanceof HTMLElement)
+  || !(tutorialOverlay instanceof HTMLElement)
+  || !(startLevelButton instanceof HTMLButtonElement)
+  || !(completionOverlay instanceof HTMLElement)
+  || !(restartLevelButton instanceof HTMLButtonElement)
+  || !(nextLevelButton instanceof HTMLButtonElement)
 ) {
-  throw new Error("Sky Taxi could not initialize its environment preview.");
+  throw new Error("Sky Taxi could not initialize its game screen.");
 }
 
 const requestedLevelId = Number(new URLSearchParams(window.location.search).get("level") || 1);
@@ -35,6 +47,10 @@ if (!level) {
 
 levelNumber.textContent = `LEVEL ${String(level.id).padStart(2, "0")}`;
 levelTitle.textContent = level.title;
+gameMode.textContent = level.id === 1 ? "PLAYABLE LEVEL" : "ENVIRONMENT PREVIEW";
+document.title = `${level.title} — SKY TAXI`;
+tutorialOverlay.hidden = level.id !== 1;
+completionOverlay.hidden = true;
 
 const environment = createEnvironment(
   canvas,
@@ -47,6 +63,31 @@ const environment = createEnvironment(
   score,
   missionIndicator,
   pickupButton,
+  completionOverlay,
+  level.id === 1,
 );
 
-window.addEventListener("pagehide", () => environment.destroy(), { once: true });
+function startLevel() {
+  tutorialOverlay.hidden = true;
+  environment.start();
+}
+
+function restartLevel() {
+  window.location.reload();
+}
+
+function goToNextLevel() {
+  window.location.assign(level.id < LEVELS.length ? `game.html?level=${level.id + 1}` : "index.html");
+}
+
+if (level.id === LEVELS.length) nextLevelButton.textContent = "Main menu";
+if (level.id === 1) startLevelButton.addEventListener("click", startLevel);
+restartLevelButton.addEventListener("click", restartLevel);
+nextLevelButton.addEventListener("click", goToNextLevel);
+
+window.addEventListener("pagehide", () => {
+  environment.destroy();
+  startLevelButton.removeEventListener("click", startLevel);
+  restartLevelButton.removeEventListener("click", restartLevel);
+  nextLevelButton.removeEventListener("click", goToNextLevel);
+}, { once: true });

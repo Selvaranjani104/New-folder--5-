@@ -39,10 +39,10 @@ applyMotionPreference();
 motionPreference.addEventListener("change", applyMotionPreference);
 
 const levelMarkup = LEVELS.map((level) => `
-  <div class="level-row">
+  <div class="level-row${level.status === "Playable" ? " is-playable" : ""}">
     <span class="level-number">${String(level.id).padStart(2, "0")}</span>
     <span class="level-name">${level.title}</span>
-    <span class="level-status">${level.status}</span>
+    <span class="level-status${level.status === "Playable" ? " is-playable" : ""}">${level.status}</span>
   </div>
 `).join("");
 
@@ -53,10 +53,10 @@ const views = {
       <p class="modal-kicker">YOUR ADVENTURE AWAITS</p>
     </div>
     <h2 id="dialog-title">Pick your destination</h2>
-    <p class="modal-description">Choose a chapter for your journey. Each one brings a new stretch of sky to explore.</p>
+    <p class="modal-description">Cloud City is ready for its first passenger. More skies are coming soon.</p>
     <div class="level-list">${levelMarkup}</div>
-    <div class="info-note">Your first flight is being prepared. Levels will be ready to board soon.</div>
-    <a class="environment-preview-link" href="game.html" data-environment-preview>Preview the sky <span aria-hidden="true">↗</span></a>
+    <div class="info-note">Fly gently, collect your waiting passenger, then follow the glowing destination marker.</div>
+    <a class="environment-preview-link" href="game.html?level=1" data-environment-preview>Play Cloud City <span aria-hidden="true">↗</span></a>
   `,
   "how-to-play": `
     <div class="screen-topline">
@@ -64,14 +64,14 @@ const views = {
       <p class="modal-kicker">A NOTE FROM THE PILOT</p>
     </div>
     <h2 id="dialog-title">How to play</h2>
-    <p class="modal-description">A few simple steps will make every trip a lovely one.</p>
+    <p class="modal-description">Your first trip is a short flight across Cloud City.</p>
     <ol class="instruction-list">
-      <li><span class="instruction-number">01</span><span><strong>Choose a destination</strong><small>Pick a chapter from the level map.</small></span></li>
-      <li><span class="instruction-number">02</span><span><strong>Guide your taxi</strong><small>Use the arrow keys or your chosen touch controls to follow the route.</small></span></li>
-      <li><span class="instruction-number">03</span><span><strong>Pick up your passengers</strong><small>Keep an eye out for travelers along the way.</small></span></li>
-      <li><span class="instruction-number">04</span><span><strong>Land at your destination</strong><small>Finish the trip to add to your total score.</small></span></li>
+      <li><span class="instruction-number">01</span><span><strong>Fly your taxi</strong><small>Use the arrow keys or WASD to steer. Ease off to slow down; touch players can hold the on-screen arrows.</small></span></li>
+      <li><span class="instruction-number">02</span><span><strong>Land gently</strong><small>Settle onto the glowing starting platform. Slow down before you touch the pad.</small></span></li>
+      <li><span class="instruction-number">03</span><span><strong>Pick up your passenger</strong><small>While safely landed, press E or tap Pick up passenger.</small></span></li>
+      <li><span class="instruction-number">04</span><span><strong>Deliver them safely</strong><small>Follow the glowing destination marker, land on that platform, then press E or tap Drop off passenger.</small></span></li>
     </ol>
-    <div class="info-note">Your first flight is still being prepared. These controls will be ready when the game takes off.</div>
+    <div class="info-note">Avoid the floating rocks and clouds, and take your time on the landing pads.</div>
   `,
   settings: `
     <div class="screen-topline">
