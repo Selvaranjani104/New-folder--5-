@@ -40,9 +40,12 @@ export const LEVELS = Object.freeze([
       { id: "zephyr-stop", x: 0.61, y: 0.6, width: 0.15, material: "cloud", zoneRatio: 0.58, phase: 3.2, passenger: { offset: 0.2, destination: "cloudspire" } },
       { id: "cloudspire", x: 0.82, y: 0.4, width: 0.15, material: "island", zoneRatio: 0.56, phase: 4.4 },
     ],
+    hazardSpeed: 0.78,
     obstacles: [
       { id: "gale-balloon", x: 0.34, y: 0.27, radius: 0.016, type: "balloon", dangerous: true, motion: { axis: "x", amplitude: 0.08, speed: 1.15, phase: 0.4 } },
       { id: "drifting-cloud", x: 0.68, y: 0.42, radius: 0.02, type: "cloud", dangerous: true, motion: { axis: "y", amplitude: 0.09, speed: 0.82, phase: 2.1 } },
+      { id: "circling-bird", x: 0.52, y: 0.24, radius: 0.014, type: "bird", dangerous: true, motion: { pattern: "orbit", amplitudeX: 0.055, amplitudeY: 0.035, speed: 0.58, phase: 1.2 } },
+      { id: "gale-barrier", x: 0.74, y: 0.51, width: 0.105, height: 0.022, type: "barrier", dangerous: true, motion: { axis: "y", amplitude: 0.055, speed: 0.38, phase: 2.4 } },
     ],
     sky: {
       top: "#78b1d5",
@@ -71,6 +74,12 @@ export const LEVELS = Object.freeze([
       { id: "crosswind-stop", x: 0.67, y: 0.52, width: 0.17, material: "island", zoneRatio: 0.56, phase: 3.6, passenger: { offset: 0.22, destination: "sky-shelter" } },
       { id: "sky-shelter", x: 0.85, y: 0.36, width: 0.14, material: "cloud", zoneRatio: 0.54, phase: 4.8, passenger: { offset: -0.22, destination: "windward-isle" } },
     ],
+    hazardSpeed: 0.9,
+    obstacles: [
+      { id: "silver-cloud", x: 0.37, y: 0.26, radius: 0.02, type: "cloud", dangerous: true, motion: { axis: "x", amplitude: 0.06, speed: 0.68, phase: 0.6 } },
+      { id: "breeze-bird", x: 0.56, y: 0.31, radius: 0.014, type: "bird", dangerous: true, motion: { pattern: "orbit", amplitudeX: 0.05, amplitudeY: 0.035, speed: 0.55, phase: 2.1 } },
+      { id: "windward-barrier", x: 0.76, y: 0.48, width: 0.1, height: 0.02, type: "barrier", dangerous: true, motion: { axis: "y", amplitude: 0.06, speed: 0.4, phase: 1.1 } },
+    ],
   },
   {
     id: 4,
@@ -82,6 +91,12 @@ export const LEVELS = Object.freeze([
       { id: "last-light-stop", x: 0.69, y: 0.41, width: 0.15, material: "cloud", zoneRatio: 0.54, phase: 3.7, passenger: { offset: -0.2, destination: "dusk-meadow" } },
       { id: "dusk-meadow", x: 0.84, y: 0.57, width: 0.16, material: "island", zoneRatio: 0.56, phase: 4.6 },
     ],
+    hazardSpeed: 1,
+    obstacles: [
+      { id: "sunset-cloud", x: 0.42, y: 0.28, radius: 0.021, type: "cloud", dangerous: true, motion: { axis: "y", amplitude: 0.055, speed: 0.72, phase: 1.7 } },
+      { id: "amber-bird", x: 0.59, y: 0.25, radius: 0.014, type: "bird", dangerous: true, motion: { pattern: "orbit", amplitudeX: 0.055, amplitudeY: 0.04, speed: 0.62, phase: 0.8 } },
+      { id: "sunset-barrier", x: 0.76, y: 0.47, width: 0.105, height: 0.022, type: "barrier", dangerous: true, motion: { axis: "y", amplitude: 0.065, speed: 0.46, phase: 2.2 } },
+    ],
   },
   {
     id: 5,
@@ -92,6 +107,13 @@ export const LEVELS = Object.freeze([
       { id: "moon-cloud", x: 0.48, y: 0.55, width: 0.17, material: "cloud", zoneRatio: 0.58, phase: 1.8, passenger: { offset: 0.22, destination: "constellation-stop" } },
       { id: "constellation-stop", x: 0.68, y: 0.42, width: 0.16, material: "island", zoneRatio: 0.56, phase: 3.3 },
       { id: "homeward-perch", x: 0.85, y: 0.62, width: 0.15, material: "cloud", zoneRatio: 0.54, phase: 4.5, passenger: { offset: -0.2, destination: "starlight-dock" } },
+    ],
+    hazardSpeed: 1.1,
+    obstacles: [
+      { id: "starlight-cloud", x: 0.39, y: 0.25, radius: 0.02, type: "cloud", dangerous: true, motion: { axis: "x", amplitude: 0.065, speed: 0.74, phase: 1.3 } },
+      { id: "constellation-bird", x: 0.57, y: 0.32, radius: 0.015, type: "bird", dangerous: true, motion: { pattern: "orbit", amplitudeX: 0.06, amplitudeY: 0.04, speed: 0.66, phase: 2.7 } },
+      { id: "starway-barrier", x: 0.76, y: 0.48, width: 0.11, height: 0.022, type: "barrier", dangerous: true, motion: { axis: "y", amplitude: 0.07, speed: 0.5, phase: 0.3 } },
+      { id: "night-balloon", x: 0.24, y: 0.76, radius: 0.016, type: "balloon", dangerous: true, motion: { axis: "y", amplitude: 0.045, speed: 0.58, phase: 1.8 } },
     ],
   },
 ]);

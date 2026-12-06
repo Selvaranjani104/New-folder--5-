@@ -719,10 +719,73 @@ function drawDestinationMarker(context, x, y, time, passengerCount) {
   }
 }
 
-function drawObstacle(context, obstacle, radius) {
+function drawBird(context, radius, time, phase) {
+  const flap = Math.sin(time * 8 + phase) * radius * 0.45;
+  context.fillStyle = "#5d788a";
+  context.beginPath();
+  context.ellipse(0, 0, radius * 0.72, radius * 0.34, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.beginPath();
+  context.moveTo(-radius * 0.12, -radius * 0.08);
+  context.quadraticCurveTo(-radius * 0.45, -radius * 1.1 - flap, radius * 0.48, -radius * 0.3);
+  context.quadraticCurveTo(radius * 0.18, -radius * 0.05, -radius * 0.12, -radius * 0.08);
+  context.fill();
+  context.beginPath();
+  context.moveTo(-radius * 0.12, radius * 0.08);
+  context.quadraticCurveTo(-radius * 0.5, radius * 0.9 + flap, radius * 0.38, radius * 0.26);
+  context.quadraticCurveTo(radius * 0.12, radius * 0.08, -radius * 0.12, radius * 0.08);
+  context.fill();
+
+  context.fillStyle = "#f4c968";
+  context.beginPath();
+  context.arc(radius * 0.5, -radius * 0.08, radius * 0.28, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.moveTo(radius * 0.72, -radius * 0.16);
+  context.lineTo(radius, -radius * 0.02);
+  context.lineTo(radius * 0.7, radius * 0.08);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#fff";
+  context.beginPath();
+  context.arc(radius * 0.57, -radius * 0.16, Math.max(1.2, radius * 0.07), 0, Math.PI * 2);
+  context.fill();
+}
+
+function drawObstacle(context, obstacle, worldWidth, worldHeight, time) {
+  const radius = obstacle.radius
+    ? obstacle.radius * worldWidth
+    : Math.hypot(obstacle.width * worldWidth, obstacle.height * worldHeight) / 2;
+  const barrierWidth = obstacle.type === "barrier" ? obstacle.width * worldWidth : 0;
+  const barrierHeight = obstacle.type === "barrier" ? obstacle.height * worldHeight : 0;
   context.save();
+  if (obstacle.rotation) context.rotate(obstacle.rotation);
   if (obstacle.type === "cloud") {
     drawCloud(context, 0, 0, radius / 48, 0.9);
+  } else if (obstacle.type === "bird") {
+    drawBird(context, radius, time, obstacle.motion ? obstacle.motion.phase : 0);
+  } else if (obstacle.type === "barrier") {
+    const barrier = context.createLinearGradient(0, -barrierHeight / 2, 0, barrierHeight / 2);
+    barrier.addColorStop(0, "#ffe09a");
+    barrier.addColorStop(0.5, "#e5a84f");
+    barrier.addColorStop(1, "#bd7942");
+    context.fillStyle = "rgba(90, 112, 121, .18)";
+    context.beginPath();
+    context.roundRect(-barrierWidth / 2 - 2, -barrierHeight / 2 + 4, barrierWidth + 4, barrierHeight + 4, 5);
+    context.fill();
+    context.fillStyle = barrier;
+    context.beginPath();
+    context.roundRect(-barrierWidth / 2, -barrierHeight / 2, barrierWidth, barrierHeight, 4);
+    context.fill();
+    context.strokeStyle = "rgba(255, 249, 218, .92)";
+    context.lineWidth = Math.max(1.5, barrierHeight * 0.12);
+    context.setLineDash([barrierHeight * 0.6, barrierHeight * 0.45]);
+    context.beginPath();
+    context.moveTo(-barrierWidth / 2 + 4, 0);
+    context.lineTo(barrierWidth / 2 - 4, 0);
+    context.stroke();
+    context.setLineDash([]);
   } else if (obstacle.type === "balloon") {
     const balloon = context.createRadialGradient(-radius * 0.25, -radius * 0.3, 1, 0, 0, radius);
     balloon.addColorStop(0, "#ffe8a4");
@@ -761,25 +824,40 @@ function drawObstacle(context, obstacle, radius) {
     context.fill();
   }
 
-  context.strokeStyle = "rgba(224, 153, 99, .82)";
-  context.lineWidth = 1.5;
-  context.setLineDash([3, 4]);
-  context.beginPath();
-  context.arc(0, 0, radius + 5, 0, Math.PI * 2);
-  context.stroke();
-  context.setLineDash([]);
-  context.fillStyle = "#fff5d8";
-  context.beginPath();
-  context.moveTo(0, -radius - 15);
-  context.lineTo(-7, -radius - 3);
-  context.lineTo(7, -radius - 3);
-  context.closePath();
-  context.fill();
-  context.fillStyle = "#b77e39";
-  context.font = "700 9px sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText("!", 0, -radius - 7);
+  if (obstacle.dangerous !== false) {
+    const warningTop = obstacle.type === "barrier"
+      ? -barrierHeight / 2 - 16
+      : -radius - 15;
+    context.strokeStyle = "rgba(224, 153, 99, .86)";
+    context.lineWidth = 1.5;
+    context.setLineDash([3, 4]);
+    context.beginPath();
+    if (obstacle.type === "barrier") {
+      context.roundRect(
+        -barrierWidth / 2 - 7,
+        -barrierHeight / 2 - 7,
+        barrierWidth + 14,
+        barrierHeight + 14,
+        7,
+      );
+    } else {
+      context.arc(0, 0, radius + 5, 0, Math.PI * 2);
+    }
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = "#fff5d8";
+    context.beginPath();
+    context.moveTo(0, warningTop);
+    context.lineTo(-7, warningTop + 12);
+    context.lineTo(7, warningTop + 12);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#b77e39";
+    context.font = "700 9px sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("!", 0, warningTop + 6);
+  }
   context.restore();
 }
 
@@ -846,10 +924,18 @@ export function createEnvironment(
   )) {
     throw new Error(`Sky Taxi level "${level.title}" has invalid wind settings.`);
   }
+  if (level.hazardSpeed !== undefined && (
+    !Number.isFinite(level.hazardSpeed)
+    || level.hazardSpeed <= 0
+    || level.hazardSpeed > 1.5
+  )) {
+    throw new Error(`Sky Taxi level "${level.title}" has an invalid hazard speed setting.`);
+  }
   const platforms = level.platforms;
   const obstacles = level.obstacles || [];
   const skyTheme = level.sky || {};
   const wind = level.wind || null;
+  const hazardSpeed = level.hazardSpeed === undefined ? 1 : level.hazardSpeed;
   const missionText = missionIndicator.querySelector("[data-mission-text]");
   const progressBar = missionIndicator.querySelector("[data-level-progress]");
   const windArrow = windDisplay.querySelector("[data-wind-arrow]");
@@ -882,20 +968,36 @@ export function createEnvironment(
     }
   }
   for (const obstacle of obstacles) {
+    const isBarrier = obstacle.type === "barrier";
     if (
       !Number.isFinite(obstacle.x)
       || !Number.isFinite(obstacle.y)
-      || !Number.isFinite(obstacle.radius)
-      || obstacle.radius <= 0
-      || !["cloud", "rock", "balloon"].includes(obstacle.type)
+      || !["cloud", "rock", "balloon", "bird", "barrier"].includes(obstacle.type)
+      || (isBarrier
+        ? !Number.isFinite(obstacle.width)
+          || obstacle.width <= 0
+          || !Number.isFinite(obstacle.height)
+          || obstacle.height <= 0
+        : !Number.isFinite(obstacle.radius) || obstacle.radius <= 0)
+      || (obstacle.rotation !== undefined && !Number.isFinite(obstacle.rotation))
       || (obstacle.dangerous !== undefined && typeof obstacle.dangerous !== "boolean")
       || (obstacle.motion !== undefined && (
         !obstacle.motion
-        || !["x", "y"].includes(obstacle.motion.axis)
-        || !Number.isFinite(obstacle.motion.amplitude)
-        || obstacle.motion.amplitude < 0
+        || !["sine", "orbit"].includes(obstacle.motion.pattern || "sine")
         || !Number.isFinite(obstacle.motion.speed)
+        || obstacle.motion.speed < 0
         || !Number.isFinite(obstacle.motion.phase)
+        || ((obstacle.motion.pattern || "sine") === "sine" && (
+          !["x", "y"].includes(obstacle.motion.axis)
+          || !Number.isFinite(obstacle.motion.amplitude)
+          || obstacle.motion.amplitude < 0
+        ))
+        || ((obstacle.motion.pattern || "sine") === "orbit" && (
+          !Number.isFinite(obstacle.motion.amplitudeX)
+          || obstacle.motion.amplitudeX < 0
+          || !Number.isFinite(obstacle.motion.amplitudeY)
+          || obstacle.motion.amplitudeY < 0
+        ))
       ))
     ) {
       throw new Error(`Sky Taxi level "${level.title}" has an invalid obstacle.`);
@@ -1544,10 +1646,31 @@ export function createEnvironment(
   function getObstaclePosition(obstacle, atTime = time) {
     const position = { x: obstacle.x, y: obstacle.y };
     if (!obstacle.motion) return position;
-    const offset = Math.sin(atTime * obstacle.motion.speed + obstacle.motion.phase)
-      * obstacle.motion.amplitude;
-    position[obstacle.motion.axis] += offset;
+    const phase = atTime * obstacle.motion.speed * hazardSpeed + obstacle.motion.phase;
+    if ((obstacle.motion.pattern || "sine") === "orbit") {
+      position.x += Math.cos(phase) * obstacle.motion.amplitudeX;
+      position.y += Math.sin(phase) * obstacle.motion.amplitudeY;
+    } else {
+      position[obstacle.motion.axis] += Math.sin(phase) * obstacle.motion.amplitude;
+    }
     return position;
+  }
+
+  function getBarrierPolygon(obstacle, position) {
+    const halfWidth = obstacle.width * worldWidth / 2;
+    const halfHeight = obstacle.height * worldHeight / 2;
+    const rotation = obstacle.rotation || 0;
+    const cosine = Math.cos(rotation);
+    const sine = Math.sin(rotation);
+    return [
+      [-halfWidth, -halfHeight],
+      [halfWidth, -halfHeight],
+      [halfWidth, halfHeight],
+      [-halfWidth, halfHeight],
+    ].map(([localX, localY]) => ({
+      x: position.x * worldWidth + localX * cosine - localY * sine,
+      y: position.y * worldHeight + localX * sine + localY * cosine,
+    }));
   }
 
   function resolveObstacleCollisions(previousX, previousY, previousTime) {
@@ -1558,7 +1681,7 @@ export function createEnvironment(
     const taxiSteps = Math.max(1, Math.ceil(travelDistance / stepDistance));
 
     for (const obstacle of obstacles) {
-      const obstacleRadius = obstacle.radius * worldWidth;
+      const obstacleRadius = obstacle.type === "barrier" ? 0 : obstacle.radius * worldWidth;
       const startPosition = getObstaclePosition(obstacle, previousTime);
       const endPosition = getObstaclePosition(obstacle);
       const obstacleTravel = Math.hypot(
@@ -1573,12 +1696,14 @@ export function createEnvironment(
         const candidateY = previousY + (destinationY - previousY) * progress;
         const obstaclePosition = getObstaclePosition(obstacle, previousTime + (time - previousTime) * progress);
         const taxiPolygon = getTaxiCollisionPolygon(candidateX, candidateY, taxi.size, taxi.rotation);
-        const contact = getCirclePolygonContact(
-          taxiPolygon,
-          obstaclePosition.x * worldWidth,
-          obstaclePosition.y * worldHeight,
-          obstacleRadius,
-        );
+        const contact = obstacle.type === "barrier"
+          ? getPolygonContact(taxiPolygon, getBarrierPolygon(obstacle, obstaclePosition))
+          : getCirclePolygonContact(
+            taxiPolygon,
+            obstaclePosition.x * worldWidth,
+            obstaclePosition.y * worldHeight,
+            obstacleRadius,
+          );
         if (!contact) continue;
 
         taxi.x = candidateX + contact.normalX * (contact.penetration + 0.5);
@@ -1886,7 +2011,7 @@ export function createEnvironment(
       const position = getObstaclePosition(obstacle);
       context.save();
       context.translate(position.x * worldWidth, position.y * worldHeight);
-      drawObstacle(context, obstacle, obstacle.radius * worldWidth);
+      drawObstacle(context, obstacle, worldWidth, worldHeight, time);
       context.restore();
     }
     context.restore();
