@@ -321,6 +321,21 @@ function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, 
     context.textBaseline = "middle";
     context.fillText("CP", markerX, markerY - 12);
   }
+  if (platform.fuelStation) {
+    const stationX = -width * 0.34;
+    context.fillStyle = "rgba(241, 252, 240, .96)";
+    context.beginPath();
+    context.roundRect(stationX - 18, -41, 36, 13, 6);
+    context.fill();
+    context.strokeStyle = "rgba(99, 164, 121, .8)";
+    context.lineWidth = 1;
+    context.stroke();
+    context.fillStyle = "#4d8968";
+    context.font = '700 6px "Manrope", "Segoe UI", sans-serif';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("FUEL", stationX, -34.5);
+  }
   context.restore();
 }
 
@@ -913,6 +928,8 @@ export function createEnvironment(
   gameOverOverlay,
   deliveryObjectives,
   windDisplay,
+  fuelDisplay,
+  clockDisplay,
 ) {
   const context = canvas.getContext("2d");
   if (!context) {
@@ -935,6 +952,8 @@ export function createEnvironment(
     || !(gameOverOverlay instanceof HTMLElement)
     || !(deliveryObjectives instanceof HTMLOListElement)
     || !(windDisplay instanceof HTMLElement)
+    || !(fuelDisplay instanceof HTMLElement)
+    || !(clockDisplay instanceof HTMLElement)
   ) {
     throw new Error("Sky Taxi could not initialize its game controls and completion screen.");
   }
@@ -966,10 +985,26 @@ export function createEnvironment(
   )) {
     throw new Error(`Sky Taxi level "${level.title}" has an invalid hazard speed setting.`);
   }
+  if (
+    !level.fuel
+    || !Number.isFinite(level.fuel.capacity)
+    || level.fuel.capacity <= 0
+    || !Number.isFinite(level.fuel.drainRate)
+    || level.fuel.drainRate <= 0
+  ) {
+    throw new Error(`Sky Taxi level "${level.title}" has invalid fuel settings.`);
+  }
+  if (level.timeLimit !== undefined && (
+    !Number.isFinite(level.timeLimit)
+    || level.timeLimit <= 0
+  )) {
+    throw new Error(`Sky Taxi level "${level.title}" has an invalid countdown timer.`);
+  }
   const platforms = level.platforms;
   const obstacles = level.obstacles || [];
   const skyTheme = level.sky || {};
   const wind = level.wind || null;
+  const fuelConfig = level.fuel;
   const hazardSpeed = level.hazardSpeed === undefined ? 1 : level.hazardSpeed;
   const missionText = missionIndicator.querySelector("[data-mission-text]");
   const progressBar = missionIndicator.querySelector("[data-level-progress]");
@@ -981,7 +1016,12 @@ export function createEnvironment(
   const completionReward = completionOverlay.querySelector("[data-completion-reward]");
   const healthValue = healthDisplay.querySelector("[data-health-value]");
   const gameOverTitle = gameOverOverlay.querySelector("[data-game-over-title]");
+  const gameOverMessage = gameOverOverlay.querySelector("[data-game-over-message]");
   const retryButton = gameOverOverlay.querySelector("[data-retry-game]");
+  const fuelValue = fuelDisplay.querySelector("[data-fuel-value]");
+  const fuelBar = fuelDisplay.querySelector("[data-fuel-bar]");
+  const clockLabel = clockDisplay.querySelector("[data-clock-label]");
+  const clockValue = clockDisplay.querySelector("[data-clock-value]");
   if (
     !(missionText instanceof HTMLElement)
     || !(progressBar instanceof HTMLElement)
@@ -991,13 +1031,21 @@ export function createEnvironment(
     || !(completionReward instanceof HTMLElement)
     || !(healthValue instanceof HTMLElement)
     || !(gameOverTitle instanceof HTMLElement)
+    || !(gameOverMessage instanceof HTMLElement)
     || !(retryButton instanceof HTMLButtonElement)
+    || !(fuelValue instanceof HTMLElement)
+    || !(fuelBar instanceof HTMLElement)
+    || !(clockLabel instanceof HTMLElement)
+    || !(clockValue instanceof HTMLElement)
     || !(windArrow instanceof HTMLElement)
     || !(windLabel instanceof HTMLElement)
   ) {
     throw new Error("Sky Taxi could not initialize its mission, health, and recovery labels.");
   }
   for (const platform of platforms) {
+    if (platform.fuelStation !== undefined && typeof platform.fuelStation !== "boolean") {
+      throw new Error(`Sky Taxi platform "${platform.id}" has an invalid fuel station setting.`);
+    }
     if (platform.checkpoint !== undefined && typeof platform.checkpoint !== "boolean") {
       throw new Error(`Sky Taxi platform "${platform.id}" has an invalid checkpoint setting.`);
     }
@@ -1019,6 +1067,9 @@ export function createEnvironment(
     if (platform.passenger.destination === platform.id) {
       throw new Error(`Sky Taxi passenger at "${platform.id}" cannot have the same pickup and destination.`);
     }
+  }
+  if (!platforms.some((platform) => platform.fuelStation)) {
+    throw new Error(`Sky Taxi level "${level.title}" needs at least one fuel station.`);
   }
   for (const obstacle of obstacles) {
     const isBarrier = obstacle.type === "barrier";
@@ -1082,6 +1133,11 @@ export function createEnvironment(
   let levelCompleted = false;
   let gameOver = false;
   let health = MAX_HEALTH;
+  let fuelRemaining = fuelConfig.capacity;
+  let timeRemaining = level.timeLimit === undefined ? null : level.timeLimit;
+  let elapsedTime = 0;
+  let fuelWarningLevel = 0;
+  let timerWarningLevel = 0;
   let invulnerabilityTime = 0;
   let collisionAnimation = null;
   let aboardCount = 0;
@@ -1130,6 +1186,8 @@ export function createEnvironment(
   windDisplay.hidden = !wind;
   deliveryObjectives.hidden = passengers.length < 2;
   updateHealthDisplay();
+  updateFuelMeter();
+  updateClockDisplay();
   updateWindIndicator();
 
   function setFlightStatus(message, state) {
@@ -1149,6 +1207,90 @@ export function createEnvironment(
     healthDisplay.setAttribute("aria-label", `Taxi health: ${health} of ${MAX_HEALTH}`);
   }
 
+  function updateFuelMeter() {
+    const percent = Math.max(0, Math.min(100, Math.round((fuelRemaining / fuelConfig.capacity) * 100)));
+    fuelValue.textContent = `${percent}%`;
+    fuelBar.style.width = `${percent}%`;
+    fuelDisplay.dataset.state = percent <= 10 ? "critical" : percent <= 25 ? "low" : "healthy";
+    fuelDisplay.setAttribute("aria-valuenow", String(percent));
+    fuelDisplay.setAttribute("aria-valuetext", `${percent}% fuel remaining`);
+  }
+
+  function updateClockDisplay() {
+    const isCountdown = timeRemaining !== null;
+    const seconds = Math.max(0, Math.floor(isCountdown ? timeRemaining : elapsedTime));
+    const formattedTime = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    clockLabel.textContent = isCountdown ? "Time left" : "Flight time";
+    clockValue.textContent = formattedTime;
+    clockDisplay.dataset.state = isCountdown
+      ? timeRemaining <= 10
+        ? "critical"
+        : timeRemaining <= 30
+          ? "warning"
+          : "normal"
+      : "normal";
+    const accessibleLabel = `${isCountdown ? "Time remaining" : "Flight time"}: ${formattedTime}`;
+    if (clockDisplay.getAttribute("aria-label") !== accessibleLabel) {
+      clockDisplay.setAttribute("aria-label", accessibleLabel);
+    }
+  }
+
+  function updateFuelWarning() {
+    const warningLevel = fuelRemaining <= fuelConfig.capacity * 0.1
+      ? 2
+      : fuelRemaining <= fuelConfig.capacity * 0.25
+        ? 1
+        : 0;
+    if (warningLevel <= fuelWarningLevel) return;
+    fuelWarningLevel = warningLevel;
+    setFlightStatus(
+      warningLevel === 2 ? "Critical fuel — land at a marked refuel station now" : "Low fuel — land at a marked refuel station",
+      warningLevel === 2 ? "fuel-critical" : "fuel-low",
+    );
+  }
+
+  function consumeFuel(amount) {
+    if (amount <= 0 || gameOver) return true;
+    fuelRemaining = Math.max(0, fuelRemaining - amount);
+    updateFuelMeter();
+    if (fuelRemaining === 0) {
+      finishGame("fuel");
+      return false;
+    }
+    updateFuelWarning();
+    return true;
+  }
+
+  function refuelAtPlatform(platform) {
+    if (!platform || !platform.fuelStation || fuelRemaining >= fuelConfig.capacity) return false;
+    fuelRemaining = fuelConfig.capacity;
+    fuelWarningLevel = 0;
+    updateFuelMeter();
+    return true;
+  }
+
+  function updateMissionClock(delta) {
+    if (!gameStarted) return;
+    if (timeRemaining === null) {
+      elapsedTime += delta;
+      updateClockDisplay();
+      return;
+    }
+    timeRemaining = Math.max(0, timeRemaining - delta);
+    updateClockDisplay();
+    if (timeRemaining === 0) {
+      finishGame("time");
+      return;
+    }
+    const warningLevel = timeRemaining <= 10 ? 2 : timeRemaining <= 30 ? 1 : 0;
+    if (warningLevel <= timerWarningLevel) return;
+    timerWarningLevel = warningLevel;
+    setFlightStatus(
+      warningLevel === 2 ? "Only seconds left — finish the delivery now" : "Mission time is running low",
+      warningLevel === 2 ? "time-critical" : "time-warning",
+    );
+  }
+
   function clearMovementInputs() {
     for (const [direction, sources] of Object.entries(directionInputs)) {
       sources.clear();
@@ -1157,7 +1299,29 @@ export function createEnvironment(
     }
   }
 
-  function finishGame() {
+  function finishGame(reason) {
+    const failureMessages = {
+      health: {
+        title: "Taxi out of health",
+        message: "Your taxi needs a quick repair. Try again and steer clear of the marked hazards.",
+        status: "Out of health — retry or return to the menu",
+        state: "damage",
+      },
+      fuel: {
+        title: "Out of fuel",
+        message: "Your taxi ran out of fuel before reaching a station. Retry and refuel at marked platforms.",
+        status: "Out of fuel — retry and land at a fuel station",
+        state: "fuel-empty",
+      },
+      time: {
+        title: "Time has run out",
+        message: "The mission countdown reached zero. Retry and complete the deliveries before time expires.",
+        status: "Mission time expired — retry the flight",
+        state: "time-critical",
+      },
+    };
+    const failure = failureMessages[reason];
+    if (!failure) throw new Error(`Sky Taxi received an unknown mission failure reason "${reason}".`);
     gameOver = true;
     gameStarted = false;
     taxi.phase = "crashed";
@@ -1166,10 +1330,11 @@ export function createEnvironment(
     taxi.throttle = 0;
     clearMovementInputs();
     pickupButton.disabled = true;
-    gameOverTitle.textContent = "Taxi out of health";
+    gameOverTitle.textContent = failure.title;
+    gameOverMessage.textContent = failure.message;
     retryButton.textContent = checkpointSnapshot ? "Retry from checkpoint" : "Retry level";
     gameOverOverlay.hidden = false;
-    setFlightStatus("Out of health — retry or return to the menu", "damage");
+    setFlightStatus(failure.status, failure.state);
     gameOverTitle.focus({ preventScroll: true });
   }
 
@@ -1188,6 +1353,11 @@ export function createEnvironment(
     deliveredCount = checkpointSnapshot.deliveredCount;
     score = checkpointSnapshot.score;
     health = MAX_HEALTH;
+    fuelRemaining = checkpointSnapshot.fuelRemaining;
+    timeRemaining = checkpointSnapshot.timeRemaining;
+    elapsedTime = checkpointSnapshot.elapsedTime;
+    fuelWarningLevel = checkpointSnapshot.fuelWarningLevel;
+    timerWarningLevel = checkpointSnapshot.timerWarningLevel;
     invulnerabilityTime = INVULNERABILITY_DURATION;
     gameOver = false;
     gameStarted = true;
@@ -1212,6 +1382,8 @@ export function createEnvironment(
     clearMovementInputs();
     gameOverOverlay.hidden = true;
     updateHealthDisplay();
+    updateFuelMeter();
+    updateClockDisplay();
     updatePassengerHud();
     updateMissionIndicator();
     updateInteractionButton();
@@ -1239,7 +1411,7 @@ export function createEnvironment(
     updateHealthDisplay();
 
     if (health === 0) {
-      finishGame();
+      finishGame("health");
       return;
     }
     setFlightStatus(`Taxi damaged! ${health} health remaining — recover briefly`, "damage");
@@ -1322,6 +1494,11 @@ export function createEnvironment(
       aboardCount,
       deliveredCount,
       score,
+      fuelRemaining,
+      timeRemaining,
+      elapsedTime,
+      fuelWarningLevel,
+      timerWarningLevel,
     };
   }
 
@@ -1896,6 +2073,8 @@ export function createEnvironment(
       taxi.velocityX = 0;
       taxi.velocityY = 0;
       taxi.throttle = taxi.phase === "taking-off" ? 1 : 0;
+      if (taxi.phase === "taking-off" && !consumeFuel(fuelConfig.drainRate * delta * 0.35)) return;
+      if (gameOver) return;
 
       if (taxi.phase === "landing") {
         taxi.phaseTime += delta;
@@ -1906,11 +2085,17 @@ export function createEnvironment(
         if (progress === 1) {
           taxi.phase = "landed";
           taxi.visualOffsetY = 0;
-          const checkpointSaved = activateCheckpoint(getCurrentPlatform(taxi.landedPlatformId));
+          const platform = getCurrentPlatform(taxi.landedPlatformId);
+          const fuelRefilled = refuelAtPlatform(platform);
+          const checkpointSaved = activateCheckpoint(platform);
+          updateCheckpointSnapshot();
           updateInteractionButton();
+          const landingMessage = checkpointSaved
+            ? `Checkpoint saved at ${getPlatformName(taxi.landedPlatformId)}`
+            : getLandedStatus();
           setFlightStatus(
-            checkpointSaved ? `Checkpoint saved at ${getPlatformName(taxi.landedPlatformId)}` : getLandedStatus(),
-            checkpointSaved ? "checkpoint" : "landed",
+            fuelRefilled ? `${landingMessage} · Fuel refilled` : landingMessage,
+            checkpointSaved ? "checkpoint" : fuelRefilled ? "refuel" : "landed",
           );
         }
       } else if (taxi.phase === "landed") {
@@ -1976,6 +2161,7 @@ export function createEnvironment(
       taxi.velocityY = (taxi.velocityY / speed) * maxSpeed;
     }
 
+    if (speed > 1 && !consumeFuel(fuelConfig.drainRate * delta * Math.min(speed / maxSpeed, 1))) return;
     const previousX = taxi.x;
     const previousY = taxi.y;
     taxi.x += taxi.velocityX * delta;
@@ -2272,6 +2458,7 @@ export function createEnvironment(
     if (motionEnabled) time += delta;
 
     updateWindIndicator();
+    updateMissionClock(delta);
     updateCollisionEffects(delta);
     if (gameStarted) updateTaxi(delta, previousTime);
     updatePassengerAnimation(delta);

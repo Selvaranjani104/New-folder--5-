@@ -22,6 +22,8 @@ const nextLevelButton = document.querySelector("[data-next-level]");
 const healthDisplay = document.querySelector("[data-health-display]");
 const gameOverOverlay = document.querySelector("[data-game-over-overlay]");
 const retryGameButton = document.querySelector("[data-retry-game]");
+const fuelDisplay = document.querySelector("[data-fuel-display]");
+const clockDisplay = document.querySelector("[data-clock-display]");
 
 if (
   !(canvas instanceof HTMLCanvasElement)
@@ -45,6 +47,8 @@ if (
   || !(healthDisplay instanceof HTMLElement)
   || !(gameOverOverlay instanceof HTMLElement)
   || !(retryGameButton instanceof HTMLButtonElement)
+  || !(fuelDisplay instanceof HTMLElement)
+  || !(clockDisplay instanceof HTMLElement)
 ) {
   throw new Error("Sky Taxi could not initialize its game screen.");
 }
@@ -79,6 +83,8 @@ const environment = createEnvironment(
   gameOverOverlay,
   deliveryObjectives,
   windDisplay,
+  fuelDisplay,
+  clockDisplay,
 );
 
 function startLevel() {

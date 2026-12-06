@@ -32,6 +32,10 @@
             <span aria-hidden="true">✦</span><span data-mission-text>0 / 1 delivered</span>
             <span class="mission-progress-track" aria-hidden="true"><span data-level-progress></span></span>
           </span>
+          <div class="fuel-display" data-fuel-display data-state="healthy" role="meter" aria-label="Taxi fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="fuel-header"><small>Fuel</small><strong data-fuel-value>100%</strong></div>
+            <div class="fuel-track" aria-hidden="true"><span data-fuel-bar></span></div>
+          </div>
           <ol class="delivery-objectives" data-delivery-objectives aria-label="Delivery objectives" hidden></ol>
           <div class="wind-indicator" data-wind-display role="img" aria-label="Wind affects taxi movement" hidden>
             <span class="wind-arrow" data-wind-arrow aria-hidden="true">➜</span>
@@ -43,9 +47,9 @@
             <span class="hud-stat-icon" aria-hidden="true">✧</span>
             <span><small>Score</small><strong data-score>0</strong></span>
           </div>
-          <div class="hud-stat">
+          <div class="hud-stat timer-stat" data-clock-display data-state="normal">
             <span class="hud-stat-icon" aria-hidden="true">◷</span>
-            <span><small>Flight time</small><strong>00:00</strong></span>
+            <span><small data-clock-label>Flight time</small><strong data-clock-value>00:00</strong></span>
           </div>
           <div class="hud-stat">
             <span class="hud-stat-icon passenger-icon" aria-hidden="true">●</span>
@@ -67,8 +71,8 @@
         <button class="pickup-button" type="button" data-pickup disabled>
           <span class="pickup-key" aria-hidden="true">E</span><span data-action-label>Pick up passenger</span>
         </button>
-        <span class="keyboard-instructions">Arrows / WASD to fly · E to pick up / drop off · avoid orange hazard warnings</span>
-        <span class="touch-instructions">Land gently, tap Pick up / Drop off, and avoid orange hazard warnings</span>
+        <span class="keyboard-instructions">Arrows / WASD to fly · E to pick up / drop off · land on FUEL pads to refill · avoid orange hazard warnings</span>
+        <span class="touch-instructions">Land gently on FUEL pads to refill, tap Pick up / Drop off, and avoid hazards</span>
       </footer>
 
       <div class="touch-controls" role="group" aria-label="Taxi movement controls">
@@ -112,7 +116,7 @@
           <span class="completion-star game-over-icon" aria-hidden="true">!</span>
           <span class="overlay-kicker">FLIGHT OVER</span>
           <h2 id="game-over-title" data-game-over-title tabindex="-1">Taxi out of health</h2>
-          <p>Your taxi needs a quick repair. Try again and steer clear of the marked hazards.</p>
+          <p data-game-over-message>Your taxi needs a quick repair. Try again and steer clear of the marked hazards.</p>
           <div class="completion-actions">
             <button class="completion-primary" type="button" data-retry-game>Retry level</button>
             <a class="completion-secondary game-over-menu-button" href="index.html">Return to main menu</a>
