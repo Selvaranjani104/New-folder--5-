@@ -27,6 +27,7 @@ const KEY_DIRECTIONS = {
   arrowdown: "down",
   s: "down",
 };
+const DELIVERY_REWARD = 100;
 
 function drawCloud(context, x, y, scale, alpha) {
   context.save();
@@ -539,6 +540,51 @@ function drawPassenger(context, x, y, time, scale, showMarker, opacity = 1) {
   context.restore();
 }
 
+function drawDestinationMarker(context, x, y, time, passengerCount) {
+  const pulse = 0.72 + Math.sin(time * 3.8 + x * 0.01) * 0.16;
+  const glow = context.createRadialGradient(x, y - 51, 1, x, y - 51, 22 + pulse * 5);
+  glow.addColorStop(0, `rgba(140, 239, 230, ${0.72 * pulse})`);
+  glow.addColorStop(1, "rgba(74, 190, 196, 0)");
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(x, y - 51, 27, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = `rgba(91, 207, 204, ${0.68 + pulse * 0.2})`;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(x, y - 31);
+  context.lineTo(x, y - 20);
+  context.stroke();
+  context.fillStyle = "#e7fffb";
+  context.strokeStyle = "#42a9aa";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(x, y - 51, 9 + pulse, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#338c91";
+  context.font = "700 9px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("↓", x, y - 50);
+  context.fillStyle = "rgba(246, 255, 251, .92)";
+  context.beginPath();
+  context.roundRect(x - 24, y - 73, 48, 12, 6);
+  context.fill();
+  context.fillStyle = "#358a8e";
+  context.font = "700 6px sans-serif";
+  context.fillText("DESTINATION", x, y - 67);
+  if (passengerCount > 1) {
+    context.fillStyle = "#f4c968";
+    context.beginPath();
+    context.arc(x + 13, y - 61, 7, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#725226";
+    context.font = "700 8px sans-serif";
+    context.fillText(String(passengerCount), x + 13, y - 60.5);
+  }
+}
+
 export function createEnvironment(
   canvas,
   motionPreference,
@@ -546,6 +592,9 @@ export function createEnvironment(
   level,
   flightStatus,
   passengerCountElement,
+  deliveryCountElement,
+  scoreElement,
+  missionIndicator,
   pickupButton,
 ) {
   const context = canvas.getContext("2d");
@@ -558,16 +607,37 @@ export function createEnvironment(
   if (!(flightStatus instanceof HTMLElement)) {
     throw new Error("Sky Taxi could not initialize its flight status display.");
   }
-  if (!(passengerCountElement instanceof HTMLElement) || !(pickupButton instanceof HTMLButtonElement)) {
+  if (
+    !(passengerCountElement instanceof HTMLElement)
+    || !(deliveryCountElement instanceof HTMLElement)
+    || !(scoreElement instanceof HTMLElement)
+    || !(missionIndicator instanceof HTMLElement)
+    || !(pickupButton instanceof HTMLButtonElement)
+  ) {
     throw new Error("Sky Taxi could not initialize passenger pickup controls.");
   }
   const platforms = level.platforms;
+  const missionText = missionIndicator.querySelector("[data-mission-text]");
+  const actionLabel = pickupButton.querySelector("[data-action-label]");
+  if (!(missionText instanceof HTMLElement) || !(actionLabel instanceof HTMLElement)) {
+    throw new Error("Sky Taxi could not initialize its mission and interaction labels.");
+  }
+  for (const platform of platforms) {
+    if (!platform.passenger) continue;
+    if (!platform.passenger.destination || !platforms.some((target) => target.id === platform.passenger.destination)) {
+      throw new Error(`Sky Taxi passenger at "${platform.id}" has no valid destination.`);
+    }
+    if (platform.passenger.destination === platform.id) {
+      throw new Error(`Sky Taxi passenger at "${platform.id}" cannot have the same pickup and destination.`);
+    }
+  }
   const passengers = platforms
     .filter((platform) => platform.passenger)
     .map((platform) => ({
-      platformId: platform.id,
+      pickupPlatformId: platform.id,
+      destinationPlatformId: platform.passenger.destination,
       offset: platform.passenger.offset,
-      collected: false,
+      status: "waiting",
     }));
   if (passengers.length === 0) {
     throw new Error(`Sky Taxi level "${level.title}" needs at least one waiting passenger.`);
@@ -583,8 +653,10 @@ export function createEnvironment(
   let animationId = 0;
   let motionEnabled = !motionPreference.matches;
   let exhaustTimer = 0;
-  let passengerCount = 0;
-  let pickupAnimation = null;
+  let aboardCount = 0;
+  let deliveredCount = 0;
+  let score = 0;
+  let passengerAnimation = null;
   let pickupAudioContext = null;
   let taxi = {
     x: 0,
@@ -611,7 +683,11 @@ export function createEnvironment(
   };
   const touchButtons = [...touchControls.querySelectorAll("[data-direction]")];
   const camera = { x: 0, y: 0, targetX: 0, targetY: 0 };
-  passengerCountElement.textContent = `0 / ${passengers.length}`;
+  passengerCountElement.textContent = "0";
+  deliveryCountElement.textContent = `0 / ${passengers.length}`;
+  scoreElement.textContent = "0";
+  missionText.textContent = `0 / ${passengers.length} delivered`;
+  missionIndicator.dataset.state = "active";
   pickupButton.disabled = true;
 
   function setFlightStatus(message, state) {
@@ -622,11 +698,17 @@ export function createEnvironment(
   }
 
   function getWaitingPassenger(platformId) {
-    return passengers.find((passenger) => passenger.platformId === platformId && !passenger.collected);
+    return passengers.find((passenger) => passenger.pickupPlatformId === platformId && passenger.status === "waiting");
+  }
+
+  function getPassengerForDelivery(platformId) {
+    return passengers.find((passenger) => (
+      passenger.destinationPlatformId === platformId && passenger.status === "aboard"
+    ));
   }
 
   function getPassengerPosition(passenger) {
-    const platform = getCurrentPlatform(passenger.platformId);
+    const platform = getCurrentPlatform(passenger.pickupPlatformId);
     if (!platform) return null;
     const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
     return {
@@ -635,11 +717,78 @@ export function createEnvironment(
     };
   }
 
-  function updatePickupButton() {
-    pickupButton.disabled = taxi.phase !== "landed" || !getWaitingPassenger(taxi.landedPlatformId);
+  function getDestinationPosition(passenger) {
+    const platform = getCurrentPlatform(passenger.destinationPlatformId);
+    if (!platform) return null;
+    const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+    return { x: bounds.x, y: bounds.top + 2 };
   }
 
-  function playPickupSound() {
+  function getPlatformName(platformId) {
+    const platform = getCurrentPlatform(platformId);
+    if (!platform) return "the marked platform";
+    return platform.id
+      .split("-")
+      .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
+      .join(" ");
+  }
+
+  function getLandedStatus() {
+    if (getPassengerForDelivery(taxi.landedPlatformId)) {
+      return "Destination reached — press E to drop off";
+    }
+    if (getWaitingPassenger(taxi.landedPlatformId)) {
+      return aboardCount > 0
+        ? "Passenger waiting — follow destination markers to deliver"
+        : "Passenger waiting — press E or Pick up passenger";
+    }
+    return aboardCount > 0
+      ? "Wrong stop — follow your glowing destination marker"
+      : "Landed safely — press a direction to take off";
+  }
+
+  function updatePassengerHud() {
+    passengerCountElement.textContent = String(aboardCount);
+    deliveryCountElement.textContent = `${deliveredCount} / ${passengers.length}`;
+    scoreElement.textContent = String(score);
+  }
+
+  function updateMissionIndicator() {
+    const complete = deliveredCount === passengers.length;
+    missionText.textContent = complete
+      ? "Mission complete!"
+      : `${deliveredCount} / ${passengers.length} delivered`;
+    missionIndicator.dataset.state = complete ? "complete" : "active";
+  }
+
+  function updateInteractionButton() {
+    const canInteract = taxi.phase === "landed" && !passengerAnimation;
+    const canDeliver = canInteract && getPassengerForDelivery(taxi.landedPlatformId);
+    const canCollect = canInteract && getWaitingPassenger(taxi.landedPlatformId);
+    const action = canDeliver ? "dropoff" : canCollect ? "pickup" : "";
+    pickupButton.disabled = !action;
+    actionLabel.textContent = action === "dropoff"
+      ? "Drop off passenger"
+      : action === "pickup"
+        ? "Pick up passenger"
+        : taxi.phase !== "landed"
+          ? "Land to interact"
+          : aboardCount > 0
+            ? "Follow destination marker"
+            : "No passenger here";
+    const accessibleLabel = action === "dropoff"
+      ? "Drop off passenger at destination"
+      : action === "pickup"
+        ? "Pick up waiting passenger"
+        : taxi.phase !== "landed"
+          ? "Passenger interaction is available after a safe landing"
+          : aboardCount > 0
+            ? "Land on the glowing destination marker to drop off"
+            : "There is no passenger waiting at this platform";
+    pickupButton.setAttribute("aria-label", accessibleLabel);
+  }
+
+  function playPassengerSound(frequency) {
     if (!window.AudioContext) return;
     try {
       if (localStorage.getItem("sky-taxi.sound") === "false") return;
@@ -654,8 +803,8 @@ export function createEnvironment(
       const gain = pickupAudioContext.createGain();
       const now = pickupAudioContext.currentTime;
       oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(660, now);
-      oscillator.frequency.exponentialRampToValueAtTime(990, now + 0.12);
+      oscillator.frequency.setValueAtTime(frequency, now);
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.5, now + 0.12);
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.exponentialRampToValueAtTime(0.11, now + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
@@ -664,7 +813,7 @@ export function createEnvironment(
       oscillator.start(now);
       oscillator.stop(now + 0.31);
     } catch (error) {
-      console.error("Sky Taxi could not play its passenger pickup sound.", error);
+      console.error("Sky Taxi could not play its passenger sound.", error);
     }
   }
 
@@ -675,40 +824,88 @@ export function createEnvironment(
     const position = getPassengerPosition(passenger);
     if (!position) return;
 
-    passenger.collected = true;
-    passengerCount += 1;
-    passengerCountElement.textContent = `${passengerCount} / ${passengers.length}`;
-    pickupAnimation = { x: position.x, y: position.y, elapsed: 0 };
-    updatePickupButton();
-    const message = passengerCount === passengers.length
-      ? `All ${passengers.length} passengers aboard!`
-      : `Passenger aboard! ${passengerCount} of ${passengers.length} collected`;
-    setFlightStatus(message, "pickup");
-    playPickupSound();
+    passenger.status = "aboard";
+    aboardCount += 1;
+    passengerAnimation = {
+      kind: "pickup",
+      fromX: position.x,
+      fromY: position.y,
+      elapsed: 0,
+    };
+    updatePassengerHud();
+    updateInteractionButton();
+    setFlightStatus(`Passenger aboard — follow the ${getPlatformName(passenger.destinationPlatformId)} marker`, "pickup");
+    playPassengerSound(660);
   }
 
-  function updatePickupAnimation(delta) {
-    if (!pickupAnimation) return;
-    pickupAnimation.elapsed += delta;
-    if (pickupAnimation.elapsed >= 0.7) pickupAnimation = null;
+  function deliverPassenger(passenger) {
+    if (
+      taxi.phase !== "landed"
+      || passenger.status !== "aboard"
+      || passenger.destinationPlatformId !== taxi.landedPlatformId
+    ) return;
+    const position = getDestinationPosition(passenger);
+    if (!position) return;
+
+    passenger.status = "delivered";
+    aboardCount -= 1;
+    deliveredCount += 1;
+    score += DELIVERY_REWARD;
+    passengerAnimation = {
+      kind: "delivery",
+      fromX: taxi.x,
+      fromY: taxi.y,
+      toX: position.x,
+      toY: position.y,
+      elapsed: 0,
+    };
+    updatePassengerHud();
+    updateMissionIndicator();
+    updateInteractionButton();
+    const message = deliveredCount === passengers.length
+      ? `Mission complete! +${DELIVERY_REWARD} points`
+      : `Delivered! +${DELIVERY_REWARD} points · ${deliveredCount}/${passengers.length}`;
+    setFlightStatus(message, "delivery");
+    playPassengerSound(880);
+  }
+
+  function handlePassengerAction() {
+    if (taxi.phase !== "landed" || passengerAnimation) return;
+    const passenger = getPassengerForDelivery(taxi.landedPlatformId);
+    if (passenger) {
+      deliverPassenger(passenger);
+      return;
+    }
+    collectPassenger();
+  }
+
+  function updatePassengerAnimation(delta) {
+    if (!passengerAnimation) return;
+    passengerAnimation.elapsed += delta;
+    if (passengerAnimation.elapsed >= 0.7) {
+      passengerAnimation = null;
+      updateInteractionButton();
+    }
   }
 
   function drawPassengers(cameraX, cameraY) {
     context.save();
     context.translate(width / 2 - cameraX, height / 2 - cameraY);
     for (const passenger of passengers) {
-      if (passenger.collected) continue;
+      if (passenger.status !== "waiting") continue;
       const position = getPassengerPosition(passenger);
       if (!position) continue;
       drawPassenger(context, position.x, position.y, time, Math.min(1, taxi.size / 100), true);
     }
 
-    if (pickupAnimation) {
-      const progress = Math.min(pickupAnimation.elapsed / 0.7, 1);
+    if (passengerAnimation) {
+      const progress = Math.min(passengerAnimation.elapsed / 0.7, 1);
       const eased = 1 - (1 - progress) ** 2;
-      const x = pickupAnimation.x + (taxi.x - pickupAnimation.x) * eased;
-      const targetY = taxi.y - taxi.size * 0.16;
-      const y = pickupAnimation.y + (targetY - pickupAnimation.y) * eased - Math.sin(progress * Math.PI) * 20;
+      const targetX = passengerAnimation.kind === "pickup" ? taxi.x : passengerAnimation.toX;
+      const targetY = passengerAnimation.kind === "pickup" ? taxi.y - taxi.size * 0.16 : passengerAnimation.toY;
+      const x = passengerAnimation.fromX + (targetX - passengerAnimation.fromX) * eased;
+      const y = passengerAnimation.fromY + (targetY - passengerAnimation.fromY) * eased
+        - Math.sin(progress * Math.PI) * 20;
       drawPassenger(
         context,
         x,
@@ -718,6 +915,21 @@ export function createEnvironment(
         false,
         1 - progress,
       );
+    }
+
+    const destinations = new Map();
+    for (const passenger of passengers) {
+      if (passenger.status !== "aboard") continue;
+      destinations.set(
+        passenger.destinationPlatformId,
+        (destinations.get(passenger.destinationPlatformId) || 0) + 1,
+      );
+    }
+    for (const [platformId, count] of destinations) {
+      const platform = getCurrentPlatform(platformId);
+      if (!platform) continue;
+      const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+      drawDestinationMarker(context, bounds.x, bounds.top, time, count);
     }
     context.restore();
   }
@@ -765,7 +977,7 @@ export function createEnvironment(
     taxi.velocityX = 0;
     taxi.velocityY = 0;
     taxi.targetRotation = 0;
-    updatePickupButton();
+    updateInteractionButton();
     setFlightStatus("Landing gently…", "landing");
   }
 
@@ -933,13 +1145,8 @@ export function createEnvironment(
         if (progress === 1) {
           taxi.phase = "landed";
           taxi.visualOffsetY = 0;
-          updatePickupButton();
-          setFlightStatus(
-            getWaitingPassenger(taxi.landedPlatformId)
-              ? "Passenger waiting — press E or Pick up passenger"
-              : "Landed safely — press a direction to take off",
-            "landed",
-          );
+          updateInteractionButton();
+          setFlightStatus(getLandedStatus(), "landed");
         }
       } else if (taxi.phase === "landed") {
         taxi.visualOffsetY = 0;
@@ -947,7 +1154,7 @@ export function createEnvironment(
           taxi.phase = "taking-off";
           taxi.phaseTime = 0;
           taxi.targetRotation = Math.atan2(input.y, input.x);
-          updatePickupButton();
+          updateInteractionButton();
           setFlightStatus("Taking off…", "takeoff");
         }
       } else if (taxi.phase === "taking-off") {
@@ -1200,7 +1407,7 @@ export function createEnvironment(
     if (motionEnabled) time += delta;
 
     updateTaxi(delta);
-    updatePickupAnimation(delta);
+    updatePassengerAnimation(delta);
     updateExhaust(delta);
     camera.targetX = taxi.x + taxi.velocityX * 0.12;
     camera.targetY = taxi.y + taxi.velocityY * 0.12;
@@ -1237,7 +1444,7 @@ export function createEnvironment(
     const key = event.key.toLowerCase();
     if (key === "e") {
       event.preventDefault();
-      if (!event.repeat) collectPassenger();
+      if (!event.repeat) handlePassengerAction();
       return;
     }
     const direction = KEY_DIRECTIONS[key];
@@ -1274,7 +1481,7 @@ export function createEnvironment(
     button.addEventListener("pointercancel", handleTouchUp);
     button.addEventListener("lostpointercapture", handleTouchUp);
   }
-  pickupButton.addEventListener("click", collectPassenger);
+  pickupButton.addEventListener("click", handlePassengerAction);
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", handleWindowBlur);
@@ -1292,7 +1499,7 @@ export function createEnvironment(
         button.removeEventListener("pointercancel", handleTouchUp);
         button.removeEventListener("lostpointercapture", handleTouchUp);
       }
-      pickupButton.removeEventListener("click", collectPassenger);
+      pickupButton.removeEventListener("click", handlePassengerAction);
       if (pickupAudioContext && pickupAudioContext.state !== "closed") {
         pickupAudioContext.close();
       }

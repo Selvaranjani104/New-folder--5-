@@ -7,6 +7,9 @@ const levelNumber = document.querySelector("[data-level-number]");
 const levelTitle = document.querySelector("[data-level-title]");
 const flightStatus = document.querySelector("[data-flight-status]");
 const passengerCount = document.querySelector("[data-passenger-count]");
+const deliveryCount = document.querySelector("[data-delivery-count]");
+const score = document.querySelector("[data-score]");
+const missionIndicator = document.querySelector("[data-mission-indicator]");
 const pickupButton = document.querySelector("[data-pickup]");
 
 if (
@@ -16,6 +19,9 @@ if (
   || !(levelTitle instanceof HTMLElement)
   || !(flightStatus instanceof HTMLElement)
   || !(passengerCount instanceof HTMLElement)
+  || !(deliveryCount instanceof HTMLElement)
+  || !(score instanceof HTMLElement)
+  || !(missionIndicator instanceof HTMLElement)
   || !(pickupButton instanceof HTMLButtonElement)
 ) {
   throw new Error("Sky Taxi could not initialize its environment preview.");
@@ -37,6 +43,9 @@ const environment = createEnvironment(
   level,
   flightStatus,
   passengerCount,
+  deliveryCount,
+  score,
+  missionIndicator,
   pickupButton,
 );
 

@@ -180,12 +180,30 @@
 
 .hud-stat:nth-child(2) .hud-stat-icon { background: rgba(193,229,239,.66); color: #57879a; }
 .hud-stat:nth-child(3) .hud-stat-icon { background: rgba(202,233,219,.72); color: #558c78; }
+.hud-stat:nth-child(4) .hud-stat-icon { background: rgba(202,233,219,.72); color: #558c78; }
 .passenger-icon { position: relative; font-size: 10px; }
 .passenger-icon::after { position: absolute; top: 8px; right: 7px; width: 5px; height: 5px; border: 1px solid #f4fbf8; border-radius: 50%; background: currentColor; content: ""; }
 
 .hud-stat > span:last-child { display: grid; gap: 3px; }
 .hud-stat small { color: #81969e; font-size: 9px; font-weight: 600; }
 .hud-stat strong { color: #3e6172; font-family: Manrope, "Segoe UI", sans-serif; font-size: 13px; font-weight: 800; }
+.mission-indicator {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid rgba(229, 193, 122, .52);
+  border-radius: 999px;
+  background: rgba(255, 248, 229, .72);
+  color: #8a6b3f;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.mission-indicator > span:first-child { color: #c28a37; }
+.mission-indicator[data-state="complete"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .84); color: #477a60; }
+.mission-indicator[data-state="complete"] > span:first-child { color: #4a9a71; }
 
 .environment-footer {
   bottom: 25px;
@@ -211,6 +229,7 @@
 .environment-note[data-state="landed"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
 .environment-note[data-state="approach"] { border-color: rgba(227, 192, 119, .72); background: rgba(255, 249, 229, .76); color: #8a6b3f; }
 .environment-note[data-state="pickup"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
+.environment-note[data-state="delivery"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
 .keyboard-instructions, .touch-instructions { color: #67818e; }
 .touch-instructions { display: none; }
 
@@ -263,6 +282,7 @@
   .game-hud { top: 115px; flex-direction: column; gap: 9px; }
   .hud-level { min-width: 0; width: max-content; padding: 10px 14px; }
   .hud-level strong { font-size: 13px; }
+  .mission-indicator { padding: 4px 7px; font-size: 7px; }
   .hud-metrics { justify-content: space-between; }
   .hud-stat { min-width: 0; flex: 1; gap: 6px; padding: 9px 8px; }
   .hud-stat-icon { width: 26px; height: 26px; border-radius: 9px; font-size: 14px; }

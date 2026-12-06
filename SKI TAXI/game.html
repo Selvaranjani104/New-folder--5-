@@ -28,11 +28,14 @@
         <div class="hud-level">
           <span class="hud-kicker" data-level-number>LEVEL 01</span>
           <strong data-level-title>First Flight</strong>
+          <span class="mission-indicator" data-mission-indicator data-state="active" role="status" aria-live="polite">
+            <span aria-hidden="true">✦</span><span data-mission-text>0 / 3 delivered</span>
+          </span>
         </div>
         <div class="hud-metrics">
           <div class="hud-stat">
             <span class="hud-stat-icon" aria-hidden="true">✧</span>
-            <span><small>Score</small><strong>0</strong></span>
+            <span><small>Score</small><strong data-score>0</strong></span>
           </div>
           <div class="hud-stat">
             <span class="hud-stat-icon" aria-hidden="true">◷</span>
@@ -40,7 +43,11 @@
           </div>
           <div class="hud-stat">
             <span class="hud-stat-icon passenger-icon" aria-hidden="true">●</span>
-            <span><small>Passengers</small><strong data-passenger-count aria-live="polite">0 / 3</strong></span>
+            <span><small>Aboard</small><strong data-passenger-count aria-live="polite">0</strong></span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-icon delivered-icon" aria-hidden="true">✓</span>
+            <span><small>Delivered</small><strong data-delivery-count aria-live="polite">0 / 3</strong></span>
           </div>
         </div>
       </section>
@@ -48,10 +55,10 @@
       <footer class="environment-footer">
         <span class="environment-note"><span aria-hidden="true">✦</span><span data-flight-status role="status" aria-live="polite">Glowing pads mark safe landings</span></span>
         <button class="pickup-button" type="button" data-pickup disabled>
-          <span class="pickup-key" aria-hidden="true">E</span> Pick up passenger
+          <span class="pickup-key" aria-hidden="true">E</span><span data-action-label>Pick up passenger</span>
         </button>
-        <span class="keyboard-instructions">Arrows / WASD to fly · E to pick up · land gently</span>
-        <span class="touch-instructions">Land gently, then tap Pick up passenger</span>
+        <span class="keyboard-instructions">Arrows / WASD to fly · E to pick up / drop off · land gently</span>
+        <span class="touch-instructions">Land gently, then tap Pick up / Drop off</span>
       </footer>
 
       <div class="touch-controls" role="group" aria-label="Taxi movement controls">
