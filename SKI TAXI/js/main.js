@@ -1,4 +1,5 @@
 import { LEVELS } from "./levels.js";
+import { readPlayerProgress } from "./progress.js";
 import { createSky } from "./sky.js";
 
 const dialog = document.querySelector(".modal");
@@ -7,6 +8,8 @@ const screenLoader = document.querySelector(".screen-loader");
 const loaderMessage = document.querySelector(".loader-message");
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = document.querySelector(".sky-canvas");
+const playerTotalScore = document.querySelector("[data-player-total-score]");
+const playerProgress = document.querySelector("[data-player-progress]");
 
 if (
   !(dialog instanceof HTMLDialogElement)
@@ -14,9 +17,15 @@ if (
   || !(screenLoader instanceof HTMLElement)
   || !(loaderMessage instanceof HTMLElement)
   || !(canvas instanceof HTMLCanvasElement)
+  || !(playerTotalScore instanceof HTMLElement)
+  || !(playerProgress instanceof HTMLElement)
 ) {
   throw new Error("Sky Taxi could not initialize its landing page.");
 }
+
+const savedProgress = readPlayerProgress();
+playerTotalScore.textContent = savedProgress.totalScore.toLocaleString();
+playerProgress.textContent = `${savedProgress.completedLevels.length} / ${LEVELS.length} levels · ${savedProgress.totalStars} stars`;
 
 const sky = createSky(canvas, motionPreference);
 const storedMotion = localStorage.getItem("sky-taxi.motion");

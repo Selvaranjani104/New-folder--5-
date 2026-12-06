@@ -1,3 +1,5 @@
+import { saveLevelResult } from "./progress.js";
+
 const CLOUDS = [
   { x: 0.11, y: 0.12, scale: 0.72, speed: 8, alpha: 0.28, depth: 0.2 },
   { x: 0.23, y: 0.2, scale: 0.58, speed: 12, alpha: 0.26, depth: 0.2 },
@@ -28,6 +30,13 @@ const KEY_DIRECTIONS = {
   s: "down",
 };
 const DELIVERY_REWARD = 100;
+const PICKUP_REWARD = 25;
+const COLLISION_PENALTY = 25;
+const CLEAN_MISSION_BONUS = 100;
+const LANDING_BONUS_BASE = 10;
+const LANDING_ACCURACY_BONUS = 20;
+const LANDING_CONTROL_BONUS = 20;
+const TIMER_BONUS_PER_SECOND = 0.5;
 const MAX_HEALTH = 3;
 const INVULNERABILITY_DURATION = 1.35;
 const COLLISION_ANIMATION_DURATION = 0.58;
@@ -1014,6 +1023,10 @@ export function createEnvironment(
   const completionTitle = completionOverlay.querySelector("[data-completion-title]");
   const completionMessage = completionOverlay.querySelector("[data-completion-message]");
   const completionReward = completionOverlay.querySelector("[data-completion-reward]");
+  const finalScore = completionOverlay.querySelector("[data-final-score]");
+  const bestScore = completionOverlay.querySelector("[data-best-score]");
+  const starRating = completionOverlay.querySelector("[data-star-rating]");
+  const ratingStars = [...completionOverlay.querySelectorAll("[data-rating-star]")];
   const healthValue = healthDisplay.querySelector("[data-health-value]");
   const gameOverTitle = gameOverOverlay.querySelector("[data-game-over-title]");
   const gameOverMessage = gameOverOverlay.querySelector("[data-game-over-message]");
@@ -1029,6 +1042,11 @@ export function createEnvironment(
     || !(completionTitle instanceof HTMLElement)
     || !(completionMessage instanceof HTMLElement)
     || !(completionReward instanceof HTMLElement)
+    || !(finalScore instanceof HTMLElement)
+    || !(bestScore instanceof HTMLElement)
+    || !(starRating instanceof HTMLElement)
+    || ratingStars.length !== 3
+    || !ratingStars.every((star) => star instanceof HTMLElement)
     || !(healthValue instanceof HTMLElement)
     || !(gameOverTitle instanceof HTMLElement)
     || !(gameOverMessage instanceof HTMLElement)
@@ -1143,6 +1161,8 @@ export function createEnvironment(
   let aboardCount = 0;
   let deliveredCount = 0;
   let score = 0;
+  let missionBonusPoints = 0;
+  let damageTaken = false;
   let checkpointPlatformId = null;
   let checkpointSnapshot = null;
   let passengerAnimation = null;
@@ -1165,6 +1185,7 @@ export function createEnvironment(
     contactLandable: false,
   };
   const exhaustParticles = [];
+  const rewardAnimations = [];
   const objectiveItems = [];
   const directionInputs = {
     up: new Set(),
@@ -1352,6 +1373,8 @@ export function createEnvironment(
     aboardCount = checkpointSnapshot.aboardCount;
     deliveredCount = checkpointSnapshot.deliveredCount;
     score = checkpointSnapshot.score;
+    missionBonusPoints = checkpointSnapshot.missionBonusPoints;
+    damageTaken = checkpointSnapshot.damageTaken;
     health = MAX_HEALTH;
     fuelRemaining = checkpointSnapshot.fuelRemaining;
     timeRemaining = checkpointSnapshot.timeRemaining;
@@ -1365,6 +1388,7 @@ export function createEnvironment(
     passengerAnimation = null;
     collisionAnimation = null;
     exhaustParticles.length = 0;
+    rewardAnimations.length = 0;
     taxi.x = bounds.x + checkpointSnapshot.offsetX;
     taxi.y = bounds.top - taxi.size * 0.3;
     taxi.velocityX = 0;
@@ -1400,6 +1424,8 @@ export function createEnvironment(
     if (gameOver || levelCompleted || invulnerabilityTime > 0) return;
 
     health = Math.max(0, health - 1);
+    damageTaken = true;
+    awardPoints(-COLLISION_PENALTY, "COLLISION");
     invulnerabilityTime = INVULNERABILITY_DURATION;
     collisionAnimation = {
       x: taxi.x - normalX * taxi.size * 0.24,
@@ -1494,6 +1520,8 @@ export function createEnvironment(
       aboardCount,
       deliveredCount,
       score,
+      missionBonusPoints,
+      damageTaken,
       fuelRemaining,
       timeRemaining,
       elapsedTime,
@@ -1564,6 +1592,31 @@ export function createEnvironment(
     scoreElement.textContent = String(score);
   }
 
+  function awardPoints(points, label, x = taxi.x, y = taxi.y, isBonus = false) {
+    if (!Number.isInteger(points)) {
+      throw new Error(`Sky Taxi received an invalid score change for "${label}".`);
+    }
+
+    const previousScore = score;
+    score = Math.max(0, score + points);
+    const scoreChange = score - previousScore;
+    scoreElement.textContent = String(score);
+
+    if (isBonus && scoreChange > 0) missionBonusPoints += scoreChange;
+    if (scoreChange !== 0) {
+      rewardAnimations.push({ x, y, scoreChange, label, elapsed: 0 });
+    }
+  }
+
+  function calculateLandingBonus(bounds, impactSpeed) {
+    const zoneHalfWidth = Math.max(bounds.zoneWidth / 2, 1);
+    const alignment = Math.max(0, 1 - Math.abs(taxi.x - bounds.x) / zoneHalfWidth);
+    const control = Math.max(0, 1 - Math.min(impactSpeed, 140) / 140);
+    return LANDING_BONUS_BASE
+      + Math.round(alignment * LANDING_ACCURACY_BONUS)
+      + Math.round(control * LANDING_CONTROL_BONUS);
+  }
+
   function updateMissionIndicator() {
     const complete = deliveredCount === passengers.length;
     updateDeliveryObjectives();
@@ -1575,13 +1628,46 @@ export function createEnvironment(
   }
 
   function completeLevel() {
+    if (levelCompleted) return;
+
+    if (!damageTaken) {
+      awardPoints(CLEAN_MISSION_BONUS * passengers.length, "DAMAGE-FREE BONUS", taxi.x, taxi.y, true);
+    }
+    const timeBonus = timeRemaining === null
+      ? 0
+      : Math.floor(timeRemaining * TIMER_BONUS_PER_SECOND);
+    if (timeBonus > 0) awardPoints(timeBonus, "TIME BONUS", taxi.x, taxi.y, true);
+
     levelCompleted = true;
     gameStarted = false;
+    const twoStarThreshold = passengers.length * 150;
+    const threeStarThreshold = passengers.length * 200 + 100;
+    const stars = score >= threeStarThreshold ? 3 : score >= twoStarThreshold ? 2 : 1;
+    let savedProgress = null;
+    try {
+      savedProgress = saveLevelResult(level.id, score, stars);
+    } catch (error) {
+      console.error("Sky Taxi could not save player progress.", error);
+      setFlightStatus("Mission complete, but progress could not be saved.", "save-error");
+    }
+
     completionTitle.textContent = `${level.title} complete!`;
     completionMessage.textContent = passengers.length === 1
       ? "Your passenger made it home safely. Beautiful flying!"
       : "Every passenger made it home safely. Beautiful flying!";
-    completionReward.textContent = `+${score} points`;
+    if (!savedProgress) {
+      completionMessage.textContent += " Your score could not be saved on this device.";
+    }
+    finalScore.textContent = score.toLocaleString();
+    bestScore.textContent = savedProgress
+      ? savedProgress.bestScores[String(level.id)].toLocaleString()
+      : "Not saved";
+    completionReward.textContent = `+${missionBonusPoints.toLocaleString()} bonus points`;
+    ratingStars.forEach((star, index) => {
+      star.classList.toggle("is-earned", index < stars);
+      star.style.setProperty("--star-delay", `${index * 120}ms`);
+    });
+    starRating.setAttribute("aria-label", `${stars} out of 3 stars`);
     completionOverlay.hidden = false;
     completionTitle.focus({ preventScroll: true });
   }
@@ -1651,6 +1737,7 @@ export function createEnvironment(
 
     passenger.status = "aboard";
     aboardCount += 1;
+    awardPoints(PICKUP_REWARD, "PICKUP", position.x, position.y);
     passengerAnimation = {
       kind: "pickup",
       fromX: position.x,
@@ -1677,7 +1764,7 @@ export function createEnvironment(
     passenger.status = "delivered";
     aboardCount -= 1;
     deliveredCount += 1;
-    score += DELIVERY_REWARD;
+    awardPoints(DELIVERY_REWARD, "DELIVERY", position.x, position.y);
     passengerAnimation = {
       kind: "delivery",
       fromX: taxi.x,
@@ -1797,7 +1884,9 @@ export function createEnvironment(
     taxi.y = bounds.top - taxi.size * 0.3;
   }
 
-  function beginLanding(platform, bounds) {
+  function beginLanding(platform, bounds, impactSpeed) {
+    const landingBonus = calculateLandingBonus(bounds, impactSpeed);
+    awardPoints(landingBonus, "PRECISE LANDING", taxi.x, taxi.y, true);
     taxi.phase = "landing";
     taxi.phaseTime = 0;
     taxi.landedPlatformId = platform.id;
@@ -1869,7 +1958,7 @@ export function createEnvironment(
         taxi.y += bounds.top - taxiBounds.bottom;
         taxi.velocityY = 0;
         if (insideLandingZone && taxi.contactLandable && impactSpeed <= 140) {
-          beginLanding(platform, bounds);
+          beginLanding(platform, bounds, impactSpeed);
         } else {
           if (newContact) taxi.velocityX *= 0.72;
           if (insideLandingZone) {
@@ -1921,7 +2010,7 @@ export function createEnvironment(
         taxi.y += bounds.top - taxiBounds.bottom;
         taxi.velocityY = 0;
         if (insideLandingZone && taxi.contactLandable && impactSpeed <= 140) {
-          beginLanding(platform, bounds);
+          beginLanding(platform, bounds, impactSpeed);
         } else if (insideLandingZone) {
           setFlightStatus("Too fast — approach the glowing pad gently", "approach");
         } else {
@@ -1955,7 +2044,7 @@ export function createEnvironment(
         && taxi.contactLandable
         && speed <= 115
       ) {
-        beginLanding(platform, bounds);
+        beginLanding(platform, bounds, speed);
         return;
       }
     }
@@ -2392,6 +2481,37 @@ export function createEnvironment(
     if (collisionAnimation.elapsed >= COLLISION_ANIMATION_DURATION) collisionAnimation = null;
   }
 
+  function updateRewardAnimations(delta) {
+    for (let index = rewardAnimations.length - 1; index >= 0; index -= 1) {
+      rewardAnimations[index].elapsed += delta;
+      if (rewardAnimations[index].elapsed >= 1.15) rewardAnimations.splice(index, 1);
+    }
+  }
+
+  function drawRewardAnimations(cameraX, cameraY) {
+    if (!rewardAnimations.length) return;
+    context.save();
+    context.translate(width / 2 - cameraX, height / 2 - cameraY);
+    context.textAlign = "center";
+    context.font = `700 ${Math.max(14, taxi.size * 0.22)}px Manrope, "Segoe UI", sans-serif`;
+    context.lineWidth = 3;
+    context.lineJoin = "round";
+    context.shadowBlur = 12;
+
+    for (const reward of rewardAnimations) {
+      const progress = reward.elapsed / 1.15;
+      const amount = `${reward.scoreChange > 0 ? "+" : "-"}${Math.abs(reward.scoreChange)}`;
+      context.globalAlpha = 1 - progress;
+      context.strokeStyle = "rgba(42, 75, 91, .72)";
+      context.fillStyle = reward.scoreChange > 0 ? "#fff0ae" : "#ff9d8c";
+      context.shadowColor = context.fillStyle;
+      context.strokeText(`${amount} ${reward.label}`, reward.x, reward.y - 20 - progress * 34);
+      context.fillText(`${amount} ${reward.label}`, reward.x, reward.y - 20 - progress * 34);
+    }
+
+    context.restore();
+  }
+
   function drawCollisionAnimation(cameraX, cameraY) {
     if (!motionEnabled || !collisionAnimation) return;
     const progress = collisionAnimation.elapsed / COLLISION_ANIMATION_DURATION;
@@ -2449,6 +2569,7 @@ export function createEnvironment(
     drawExhaust(context, exhaustParticles, cameraX, cameraY, width, height);
     drawTaxi(context, taxi, time, cameraX, cameraY, width, height, invulnerabilityTime, motionEnabled);
     drawCollisionAnimation(cameraX, cameraY);
+    drawRewardAnimations(cameraX, cameraY);
   }
 
   function animate(timestamp) {
@@ -2460,6 +2581,7 @@ export function createEnvironment(
     updateWindIndicator();
     updateMissionClock(delta);
     updateCollisionEffects(delta);
+    updateRewardAnimations(delta);
     if (gameStarted) updateTaxi(delta, previousTime);
     updatePassengerAnimation(delta);
     if (gameStarted || levelCompleted || gameOver) updateExhaust(delta);
