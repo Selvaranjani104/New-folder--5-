@@ -225,6 +225,61 @@
   transition: width .35s ease, background .25s ease;
 }
 .mission-indicator[data-state="complete"] .mission-progress-track > span { background: #57a47b; }
+.delivery-objectives {
+  display: grid;
+  gap: 5px;
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.delivery-objectives[hidden], .wind-indicator[hidden] { display: none; }
+.delivery-objectives li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #748a8c;
+  font-size: 8px;
+  font-weight: 700;
+}
+.objective-number {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(171, 190, 186, .5);
+  border-radius: 6px;
+  background: rgba(255,255,255,.55);
+  color: #819792;
+  font-size: 7px;
+}
+.delivery-objectives li[data-state="aboard"] .objective-number {
+  border-color: rgba(229, 193, 122, .65);
+  background: #fff3d4;
+  color: #a77a39;
+}
+.delivery-objectives li[data-state="delivered"] .objective-number {
+  border-color: rgba(136, 197, 151, .62);
+  background: #eaf8e9;
+  color: #4a9a71;
+}
+.delivery-objectives li[data-state="delivered"] .objective-route { color: #63846e; }
+.wind-indicator {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 5px 8px;
+  border: 1px solid rgba(147, 188, 206, .55);
+  border-radius: 10px;
+  background: rgba(232, 247, 253, .65);
+  color: #51798b;
+}
+.wind-arrow { display: inline-block; color: #4e8ca5; font-size: 16px; line-height: 1; }
+.wind-label { display: grid; gap: 1px; }
+.wind-label small { color: #829ba6; font-size: 7px; font-weight: 700; }
+.wind-label strong { color: #456e82; font-size: 9px; }
 
 .environment-footer {
   bottom: 25px;
@@ -441,10 +496,27 @@
   .preview-badge { grid-column: 1 / -1; grid-row: 2; justify-self: start; padding: 7px 10px; font-size: 7px; }
   .game-back { grid-column: 2; grid-row: 1; min-height: 36px; padding: 0 11px; }
   .game-hud { top: 115px; flex-direction: column; gap: 9px; }
-  .hud-level { min-width: 0; width: max-content; padding: 10px 14px; }
+  .hud-level {
+    min-width: 0;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 8px 11px;
+  }
+  .hud-kicker { grid-column: 1; grid-row: 1; }
+  .hud-level strong { grid-column: 1; grid-row: 2; }
+  .mission-indicator { grid-column: 2; grid-row: 2; }
+  .delivery-objectives { grid-column: 1 / -1; grid-row: 3; }
+  .wind-indicator { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
   .hud-level strong { font-size: 13px; }
   .mission-indicator { padding: 4px 7px; font-size: 7px; }
   .mission-progress-track { width: 34px; }
+  .delivery-objectives { gap: 4px; }
+  .delivery-objectives li { font-size: 7px; }
+  .objective-number { width: 15px; height: 15px; }
+  .wind-indicator { padding: 4px 7px; }
+  .wind-arrow { font-size: 14px; }
   .hud-metrics { justify-content: space-between; }
   .hud-stat { min-width: 0; flex: 1; gap: 6px; padding: 9px 8px; }
   .hud-stat-icon { width: 26px; height: 26px; border-radius: 9px; font-size: 14px; }
@@ -512,6 +584,54 @@
   .hud-stat small { font-size: 7px; }
   .environment-footer { right: 148px; }
   .touch-controls { right: 12px; width: 124px; height: 124px; }
+}
+
+@media (max-height: 500px) and (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  .game-hud { top: 94px; }
+  .hud-level { gap: 3px 6px; padding: 6px 9px; }
+  .delivery-objectives {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+  .delivery-objectives li { min-width: 0; gap: 4px; }
+  .objective-route {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wind-indicator { padding: 3px 5px; }
+  .wind-arrow { font-size: 12px; }
+  .hud-stat { gap: 4px; padding: 6px 5px; }
+  .hud-stat-icon { width: 22px; height: 22px; }
+  .touch-controls {
+    right: 12px;
+    bottom: 10px;
+    width: 96px;
+    height: 96px;
+    gap: 4px;
+  }
+  .touch-control { border-radius: 12px; font-size: 17px; }
+  .environment-footer {
+    right: 156px;
+    bottom: 12px;
+    left: 12px;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .environment-note {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .environment-note > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pickup-button { flex: 0 0 auto; }
+  .touch-instructions { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

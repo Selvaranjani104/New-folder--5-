@@ -10,6 +10,8 @@ const passengerCount = document.querySelector("[data-passenger-count]");
 const deliveryCount = document.querySelector("[data-delivery-count]");
 const score = document.querySelector("[data-score]");
 const missionIndicator = document.querySelector("[data-mission-indicator]");
+const deliveryObjectives = document.querySelector("[data-delivery-objectives]");
+const windDisplay = document.querySelector("[data-wind-display]");
 const pickupButton = document.querySelector("[data-pickup]");
 const gameMode = document.querySelector("[data-game-mode]");
 const tutorialOverlay = document.querySelector("[data-tutorial-overlay]");
@@ -31,6 +33,8 @@ if (
   || !(deliveryCount instanceof HTMLElement)
   || !(score instanceof HTMLElement)
   || !(missionIndicator instanceof HTMLElement)
+  || !(deliveryObjectives instanceof HTMLOListElement)
+  || !(windDisplay instanceof HTMLElement)
   || !(pickupButton instanceof HTMLButtonElement)
   || !(gameMode instanceof HTMLElement)
   || !(tutorialOverlay instanceof HTMLElement)
@@ -53,7 +57,7 @@ if (!level) {
 
 levelNumber.textContent = `LEVEL ${String(level.id).padStart(2, "0")}`;
 levelTitle.textContent = level.title;
-gameMode.textContent = level.id === 1 ? "PLAYABLE LEVEL" : "ENVIRONMENT PREVIEW";
+gameMode.textContent = level.status === "Playable" ? "PLAYABLE LEVEL" : "ENVIRONMENT PREVIEW";
 document.title = `${level.title} — SKY TAXI`;
 tutorialOverlay.hidden = level.id !== 1;
 completionOverlay.hidden = true;
@@ -73,6 +77,8 @@ const environment = createEnvironment(
   level.id === 1,
   healthDisplay,
   gameOverOverlay,
+  deliveryObjectives,
+  windDisplay,
 );
 
 function startLevel() {
@@ -85,10 +91,15 @@ function restartLevel() {
 }
 
 function goToNextLevel() {
-  window.location.assign(level.id < LEVELS.length ? `game.html?level=${level.id + 1}` : "index.html");
+  const nextPlayableLevel = LEVELS.find((candidate) => (
+    candidate.id > level.id && candidate.status === "Playable"
+  ));
+  window.location.assign(nextPlayableLevel ? `game.html?level=${nextPlayableLevel.id}` : "index.html");
 }
 
-if (level.id === LEVELS.length) nextLevelButton.textContent = "Main menu";
+if (!LEVELS.some((candidate) => candidate.id > level.id && candidate.status === "Playable")) {
+  nextLevelButton.textContent = "Main menu";
+}
 if (level.id === 1) startLevelButton.addEventListener("click", startLevel);
 restartLevelButton.addEventListener("click", restartLevel);
 nextLevelButton.addEventListener("click", goToNextLevel);

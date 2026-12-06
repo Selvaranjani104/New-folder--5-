@@ -45,6 +45,12 @@ const levelMarkup = LEVELS.map((level) => `
     <span class="level-status${level.status === "Playable" ? " is-playable" : ""}">${level.status}</span>
   </div>
 `).join("");
+const additionalLevelLinks = LEVELS
+  .filter((level) => level.id !== 1 && level.status === "Playable")
+  .map((level) => `
+    <a class="environment-preview-link" href="game.html?level=${level.id}" data-environment-preview>Play ${level.title} <span aria-hidden="true">↗</span></a>
+  `)
+  .join("");
 
 const views = {
   levels: `
@@ -53,10 +59,11 @@ const views = {
       <p class="modal-kicker">YOUR ADVENTURE AWAITS</p>
     </div>
     <h2 id="dialog-title">Pick your destination</h2>
-    <p class="modal-description">Cloud City is ready for its first passenger. More skies are coming soon.</p>
+    <p class="modal-description">Cloud City and Windy Sky are ready for a flight. More skies are coming soon.</p>
     <div class="level-list">${levelMarkup}</div>
-    <div class="info-note">Fly gently, collect your waiting passenger, then follow the glowing destination marker.</div>
+    <div class="info-note">Fly gently, deliver both Windy Sky passengers, and watch the wind indicator.</div>
     <a class="environment-preview-link" href="game.html?level=1" data-environment-preview>Play Cloud City <span aria-hidden="true">↗</span></a>
+    ${additionalLevelLinks}
   `,
   "how-to-play": `
     <div class="screen-topline">
@@ -71,7 +78,7 @@ const views = {
       <li><span class="instruction-number">03</span><span><strong>Pick up your passenger</strong><small>While safely landed, press E or tap Pick up passenger.</small></span></li>
       <li><span class="instruction-number">04</span><span><strong>Deliver them safely</strong><small>Follow the glowing destination marker, land on that platform, then press E or tap Drop off passenger.</small></span></li>
     </ol>
-    <div class="info-note">Hazards damage your taxi. Lose all three health points and you will need to retry the level.</div>
+    <div class="info-note">Hazards damage your taxi. Lose all three health points and you will need to retry. In Windy Sky, watch the wind indicator and correct for gusts.</div>
   `,
   settings: `
     <div class="screen-topline">

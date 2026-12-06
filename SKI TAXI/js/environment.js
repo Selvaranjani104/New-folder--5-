@@ -80,14 +80,14 @@ function drawMountainRange(context, width, height, color, peaks, offset) {
   context.restore();
 }
 
-function drawMountains(context, width, height, cameraX, cameraY) {
+function drawMountains(context, width, height, cameraX, cameraY, skyTheme) {
   context.save();
   context.translate(width / 2 - cameraX * 0.12, height / 2 - cameraY * 0.12);
-  drawMountainRange(context, width, height * 1.5, "rgba(121, 177, 198, .34)", [
+  drawMountainRange(context, width, height * 1.5, skyTheme.mountainFar || "rgba(121, 177, 198, .34)", [
     [0, 0.43], [0.08, 0.28], [0.16, 0.42], [0.27, 0.21], [0.37, 0.39],
     [0.49, 0.17], [0.61, 0.38], [0.73, 0.24], [0.86, 0.41], [1, 0.43],
   ], 0);
-  drawMountainRange(context, width, height * 1.5, "rgba(101, 157, 181, .28)", [
+  drawMountainRange(context, width, height * 1.5, skyTheme.mountainNear || "rgba(101, 157, 181, .28)", [
     [0, 0.46], [0.12, 0.32], [0.21, 0.45], [0.34, 0.25], [0.47, 0.43],
     [0.59, 0.28], [0.71, 0.44], [0.82, 0.3], [0.92, 0.43], [1, 0.46],
   ], -width * 0.16);
@@ -798,6 +798,8 @@ export function createEnvironment(
   tutorialRequired,
   healthDisplay,
   gameOverOverlay,
+  deliveryObjectives,
+  windDisplay,
 ) {
   const context = canvas.getContext("2d");
   if (!context) {
@@ -818,16 +820,40 @@ export function createEnvironment(
     || !(completionOverlay instanceof HTMLElement)
     || !(healthDisplay instanceof HTMLElement)
     || !(gameOverOverlay instanceof HTMLElement)
+    || !(deliveryObjectives instanceof HTMLOListElement)
+    || !(windDisplay instanceof HTMLElement)
   ) {
     throw new Error("Sky Taxi could not initialize its game controls and completion screen.");
   }
   if (level.obstacles !== undefined && !Array.isArray(level.obstacles)) {
     throw new Error(`Sky Taxi level "${level.title}" has an invalid obstacle list.`);
   }
+  if (level.sky !== undefined && (!level.sky || typeof level.sky !== "object")) {
+    throw new Error(`Sky Taxi level "${level.title}" has an invalid sky theme.`);
+  }
+  if (level.wind !== undefined && (
+    !level.wind
+    || !Number.isFinite(level.wind.angle)
+    || !Number.isFinite(level.wind.strength)
+    || level.wind.strength < 0
+    || !Number.isFinite(level.wind.gust)
+    || level.wind.gust < 0
+    || level.wind.gust >= 1
+    || !Number.isFinite(level.wind.gustSpeed)
+    || !Number.isFinite(level.wind.directionSwing)
+    || !Number.isFinite(level.wind.directionSpeed)
+    || !Number.isFinite(level.wind.phase)
+  )) {
+    throw new Error(`Sky Taxi level "${level.title}" has invalid wind settings.`);
+  }
   const platforms = level.platforms;
   const obstacles = level.obstacles || [];
+  const skyTheme = level.sky || {};
+  const wind = level.wind || null;
   const missionText = missionIndicator.querySelector("[data-mission-text]");
   const progressBar = missionIndicator.querySelector("[data-level-progress]");
+  const windArrow = windDisplay.querySelector("[data-wind-arrow]");
+  const windLabel = windDisplay.querySelector("[data-wind-label]");
   const actionLabel = pickupButton.querySelector("[data-action-label]");
   const completionTitle = completionOverlay.querySelector("[data-completion-title]");
   const completionReward = completionOverlay.querySelector("[data-completion-reward]");
@@ -841,6 +867,8 @@ export function createEnvironment(
     || !(completionReward instanceof HTMLElement)
     || !(healthValue instanceof HTMLElement)
     || !(gameOverTitle instanceof HTMLElement)
+    || !(windArrow instanceof HTMLElement)
+    || !(windLabel instanceof HTMLElement)
   ) {
     throw new Error("Sky Taxi could not initialize its mission, health, and recovery labels.");
   }
@@ -861,6 +889,14 @@ export function createEnvironment(
       || obstacle.radius <= 0
       || !["cloud", "rock", "balloon"].includes(obstacle.type)
       || (obstacle.dangerous !== undefined && typeof obstacle.dangerous !== "boolean")
+      || (obstacle.motion !== undefined && (
+        !obstacle.motion
+        || !["x", "y"].includes(obstacle.motion.axis)
+        || !Number.isFinite(obstacle.motion.amplitude)
+        || obstacle.motion.amplitude < 0
+        || !Number.isFinite(obstacle.motion.speed)
+        || !Number.isFinite(obstacle.motion.phase)
+      ))
     ) {
       throw new Error(`Sky Taxi level "${level.title}" has an invalid obstacle.`);
     }
@@ -915,6 +951,7 @@ export function createEnvironment(
     contactLandable: false,
   };
   const exhaustParticles = [];
+  const objectiveItems = [];
   const directionInputs = {
     up: new Set(),
     down: new Set(),
@@ -932,7 +969,10 @@ export function createEnvironment(
   pickupButton.disabled = true;
   completionOverlay.hidden = true;
   gameOverOverlay.hidden = true;
+  windDisplay.hidden = !wind;
+  deliveryObjectives.hidden = passengers.length !== 2;
   updateHealthDisplay();
+  updateWindIndicator();
 
   function setFlightStatus(message, state) {
     if (flightStatus.textContent !== message) {
@@ -1031,6 +1071,66 @@ export function createEnvironment(
       .join(" ");
   }
 
+  function initializeDeliveryObjectives() {
+    deliveryObjectives.replaceChildren();
+    if (passengers.length !== 2) return;
+
+    passengers.forEach((passenger, index) => {
+      const item = document.createElement("li");
+      const number = document.createElement("span");
+      const route = document.createElement("span");
+      number.className = "objective-number";
+      number.textContent = `0${index + 1}`;
+      route.className = "objective-route";
+      route.textContent = `${getPlatformName(passenger.pickupPlatformId)} → ${getPlatformName(passenger.destinationPlatformId)}`;
+      item.dataset.state = passenger.status;
+      item.append(number, route);
+      deliveryObjectives.append(item);
+      objectiveItems.push(item);
+    });
+  }
+
+  function updateDeliveryObjectives() {
+    passengers.forEach((passenger, index) => {
+      const item = objectiveItems[index];
+      if (!item) return;
+      item.dataset.state = passenger.status;
+      item.firstElementChild.textContent = passenger.status === "delivered"
+        ? "✓"
+        : passenger.status === "aboard"
+          ? "●"
+          : `0${index + 1}`;
+    });
+  }
+
+  function getWindState(atTime = time) {
+    if (!wind) return null;
+    const phase = atTime * wind.gustSpeed + wind.phase;
+    const direction = wind.angle
+      + Math.sin(atTime * wind.directionSpeed + wind.phase) * wind.directionSwing;
+    return {
+      direction,
+      force: wind.strength * (1 + Math.sin(phase) * wind.gust),
+    };
+  }
+
+  function updateWindIndicator() {
+    if (!wind) return;
+    const windState = getWindState();
+    const directions = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+    const directionIndex = ((Math.round(windState.direction / (Math.PI / 4)) % directions.length)
+      + directions.length) % directions.length;
+    const direction = directions[directionIndex];
+    windArrow.style.transform = `rotate(${windState.direction}rad)`;
+    windLabel.textContent = direction;
+    const accessibleLabel = `Wind pushing ${direction}`;
+    if (windDisplay.getAttribute("aria-label") !== accessibleLabel) {
+      windDisplay.setAttribute("aria-label", accessibleLabel);
+    }
+  }
+
+  initializeDeliveryObjectives();
+
   function getLandedStatus() {
     if (getPassengerForDelivery(taxi.landedPlatformId)) {
       return "Destination reached — press E to drop off";
@@ -1053,6 +1153,7 @@ export function createEnvironment(
 
   function updateMissionIndicator() {
     const complete = deliveredCount === passengers.length;
+    updateDeliveryObjectives();
     missionText.textContent = complete
       ? "Mission complete!"
       : `${deliveredCount} / ${passengers.length} delivered`;
@@ -1141,6 +1242,7 @@ export function createEnvironment(
       elapsed: 0,
     };
     updatePassengerHud();
+    updateDeliveryObjectives();
     updateInteractionButton();
     setFlightStatus(`Passenger aboard — follow the ${getPlatformName(passenger.destinationPlatformId)} marker`, "pickup");
     playPassengerSound(660);
@@ -1439,24 +1541,44 @@ export function createEnvironment(
     }
   }
 
-  function resolveObstacleCollisions(previousX, previousY) {
+  function getObstaclePosition(obstacle, atTime = time) {
+    const position = { x: obstacle.x, y: obstacle.y };
+    if (!obstacle.motion) return position;
+    const offset = Math.sin(atTime * obstacle.motion.speed + obstacle.motion.phase)
+      * obstacle.motion.amplitude;
+    position[obstacle.motion.axis] += offset;
+    return position;
+  }
+
+  function resolveObstacleCollisions(previousX, previousY, previousTime) {
     const destinationX = taxi.x;
     const destinationY = taxi.y;
     const travelDistance = Math.hypot(destinationX - previousX, destinationY - previousY);
     const stepDistance = Math.max(taxi.size * 0.16, 4);
-    const steps = Math.max(1, Math.ceil(travelDistance / stepDistance));
+    const taxiSteps = Math.max(1, Math.ceil(travelDistance / stepDistance));
 
     for (const obstacle of obstacles) {
-      const obstacleX = obstacle.x * worldWidth;
-      const obstacleY = obstacle.y * worldHeight;
       const obstacleRadius = obstacle.radius * worldWidth;
+      const startPosition = getObstaclePosition(obstacle, previousTime);
+      const endPosition = getObstaclePosition(obstacle);
+      const obstacleTravel = Math.hypot(
+        (endPosition.x - startPosition.x) * worldWidth,
+        (endPosition.y - startPosition.y) * worldHeight,
+      );
+      const steps = Math.max(taxiSteps, Math.ceil(obstacleTravel / stepDistance));
 
       for (let step = 1; step <= steps; step += 1) {
         const progress = step / steps;
         const candidateX = previousX + (destinationX - previousX) * progress;
         const candidateY = previousY + (destinationY - previousY) * progress;
+        const obstaclePosition = getObstaclePosition(obstacle, previousTime + (time - previousTime) * progress);
         const taxiPolygon = getTaxiCollisionPolygon(candidateX, candidateY, taxi.size, taxi.rotation);
-        const contact = getCirclePolygonContact(taxiPolygon, obstacleX, obstacleY, obstacleRadius);
+        const contact = getCirclePolygonContact(
+          taxiPolygon,
+          obstaclePosition.x * worldWidth,
+          obstaclePosition.y * worldHeight,
+          obstacleRadius,
+        );
         if (!contact) continue;
 
         taxi.x = candidateX + contact.normalX * (contact.penetration + 0.5);
@@ -1499,7 +1621,7 @@ export function createEnvironment(
     taxi.rotation += rotationDelta * (1 - Math.exp(-7 * delta));
   }
 
-  function updateTaxi(delta) {
+  function updateTaxi(delta, previousTime) {
     if (!gameStarted || levelCompleted) return;
     const input = readMovementInput();
     const hasInput = input.x !== 0 || input.y !== 0;
@@ -1571,6 +1693,12 @@ export function createEnvironment(
       }
     }
 
+    const windState = getWindState();
+    if (windState) {
+      taxi.velocityX += Math.cos(windState.direction) * windState.force * delta;
+      taxi.velocityY += Math.sin(windState.direction) * windState.force * delta;
+    }
+
     const speed = Math.hypot(taxi.velocityX, taxi.velocityY);
     if (speed > maxSpeed) {
       taxi.velocityX = (taxi.velocityX / speed) * maxSpeed;
@@ -1581,7 +1709,7 @@ export function createEnvironment(
     const previousY = taxi.y;
     taxi.x += taxi.velocityX * delta;
     taxi.y += taxi.velocityY * delta;
-    resolveObstacleCollisions(previousX, previousY);
+    resolveObstacleCollisions(previousX, previousY, previousTime);
     resolvePlatformCollisions(previousX, previousY);
     clampTaxi();
 
@@ -1684,9 +1812,9 @@ export function createEnvironment(
 
   function drawBackground() {
     const sky = context.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#8bc9e9");
-    sky.addColorStop(0.52, "#c8e7f1");
-    sky.addColorStop(1, "#fff0d6");
+    sky.addColorStop(0, skyTheme.top || "#8bc9e9");
+    sky.addColorStop(0.52, skyTheme.middle || "#c8e7f1");
+    sky.addColorStop(1, skyTheme.bottom || "#fff0d6");
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
 
@@ -1755,8 +1883,9 @@ export function createEnvironment(
     context.save();
     context.translate(width / 2 - cameraX, height / 2 - cameraY);
     for (const obstacle of obstacles) {
+      const position = getObstaclePosition(obstacle);
       context.save();
-      context.translate(obstacle.x * worldWidth, obstacle.y * worldHeight);
+      context.translate(position.x * worldWidth, position.y * worldHeight);
       drawObstacle(context, obstacle, obstacle.radius * worldWidth);
       context.restore();
     }
@@ -1816,7 +1945,7 @@ export function createEnvironment(
     const cameraX = camera.x + ambientX;
     const cameraY = camera.y + ambientY;
 
-    drawMountains(context, width, height, cameraX, cameraY);
+    drawMountains(context, width, height, cameraX, cameraY, skyTheme);
     drawCloudLayer(0.2, cameraX, cameraY);
     drawCloudLayer(0.24, cameraX, cameraY);
     drawIslands(cameraX, cameraY);
@@ -1834,10 +1963,12 @@ export function createEnvironment(
   function animate(timestamp) {
     const delta = lastFrameTime ? Math.min((timestamp - lastFrameTime) / 1000, 0.05) : 0;
     lastFrameTime = timestamp;
+    const previousTime = time;
     if (motionEnabled) time += delta;
 
+    updateWindIndicator();
     updateCollisionEffects(delta);
-    if (gameStarted) updateTaxi(delta);
+    if (gameStarted) updateTaxi(delta, previousTime);
     updatePassengerAnimation(delta);
     if (gameStarted || levelCompleted || gameOver) updateExhaust(delta);
     camera.targetX = taxi.x + taxi.velocityX * 0.12;
