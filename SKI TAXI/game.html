@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#a9d8ec">
+    <meta name="description" content="Explore the floating islands and cloud paths of Sky Taxi.">
+    <title>First Flight — SKY TAXI</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/game.css">
+    <script type="module" src="js/game.js"></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas class="environment-canvas" aria-label="A softly animated sky with floating islands, platforms, clouds, and distant mountains"></canvas>
+      <div class="game-vignette" aria-hidden="true"></div>
+
+      <header class="game-topbar">
+        <a class="game-brand" href="index.html" aria-label="Return to Sky Taxi main menu">
+          <span class="game-brand-mark" aria-hidden="true">✦</span>
+          <span>SKY TAXI</span>
+        </a>
+        <span class="preview-badge"><span aria-hidden="true"></span> ENVIRONMENT PREVIEW</span>
+        <a class="game-back" href="index.html"><span aria-hidden="true">←</span> Main menu</a>
+      </header>
+
+      <section class="game-hud" aria-label="Flight status">
+        <div class="hud-level">
+          <span class="hud-kicker">LEVEL 01</span>
+          <strong>First Flight</strong>
+        </div>
+        <div class="hud-metrics">
+          <div class="hud-stat">
+            <span class="hud-stat-icon" aria-hidden="true">✧</span>
+            <span><small>Score</small><strong>0</strong></span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-icon" aria-hidden="true">◷</span>
+            <span><small>Flight time</small><strong>00:00</strong></span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-icon passenger-icon" aria-hidden="true">●</span>
+            <span><small>Passengers</small><strong>0 / 3</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="environment-footer">
+        <span class="environment-note"><span aria-hidden="true">✦</span> The sky is yours to explore</span>
+        <span class="camera-hint">Drag to look around <span aria-hidden="true">·</span> or use the arrow keys</span>
+      </footer>
+    </main>
+  </body>
+</html>

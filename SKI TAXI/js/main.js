@@ -56,6 +56,7 @@ const views = {
     <p class="modal-description">Choose a chapter for your journey. Each one brings a new stretch of sky to explore.</p>
     <div class="level-list">${levelMarkup}</div>
     <div class="info-note">Your first flight is being prepared. Levels will be ready to board soon.</div>
+    <a class="environment-preview-link" href="game.html" data-environment-preview>Preview the sky <span aria-hidden="true">↗</span></a>
   `,
   "how-to-play": `
     <div class="screen-topline">
@@ -149,7 +150,15 @@ function returnToMenu() {
 }
 
 modalContent.addEventListener("click", (event) => {
-  if (event.target instanceof Element && event.target.closest("[data-back]")) returnToMenu();
+  if (!(event.target instanceof Element)) return;
+  const previewLink = event.target.closest("[data-environment-preview]");
+  if (previewLink instanceof HTMLAnchorElement) {
+    event.preventDefault();
+    showLoading("Preparing your sky…");
+    finishTransition(() => window.location.assign(previewLink.href));
+    return;
+  }
+  if (event.target.closest("[data-back]")) returnToMenu();
 });
 
 modalContent.addEventListener("change", (event) => {

@@ -1,0 +1,238 @@
+.game-shell {
+  position: relative;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #b7deed;
+}
+
+.environment-canvas, .game-vignette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.environment-canvas {
+  display: block;
+  touch-action: none;
+}
+
+.game-vignette {
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(53, 105, 139, .12), transparent 25%, transparent 72%, rgba(52, 94, 113, .1));
+}
+
+.game-topbar, .game-hud, .environment-footer {
+  position: absolute;
+  z-index: 1;
+  right: clamp(18px, 5vw, 76px);
+  left: clamp(18px, 5vw, 76px);
+}
+
+.game-topbar {
+  top: 24px;
+  display: grid;
+  min-height: 48px;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.game-brand {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  gap: 10px;
+  color: #28495d;
+  font-family: Manrope, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-decoration: none;
+}
+
+.game-brand-mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.72);
+  border-radius: 12px;
+  background: rgba(255,255,255,.55);
+  color: #bd8a3d;
+  font-size: 16px;
+  box-shadow: 0 5px 16px rgba(58,101,123,.08);
+}
+
+.preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid rgba(255,255,255,.58);
+  border-radius: 999px;
+  background: rgba(255,255,255,.42);
+  color: #557789;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .17em;
+  backdrop-filter: blur(12px);
+}
+
+.preview-badge > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e4ad4b;
+  box-shadow: 0 0 0 4px rgba(228,173,75,.16);
+}
+
+.game-back {
+  display: inline-flex;
+  width: max-content;
+  min-height: 40px;
+  align-items: center;
+  justify-self: end;
+  gap: 8px;
+  padding: 0 15px;
+  border: 1px solid rgba(255,255,255,.68);
+  border-radius: 13px;
+  background: rgba(255,255,255,.48);
+  color: #456a7e;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(12px);
+  transition: background .2s, transform .2s;
+}
+
+.game-back:hover { background: rgba(255,255,255,.76); transform: translateY(-1px); }
+.game-back:focus-visible, .game-brand:focus-visible { outline: 3px solid #4d94aa; outline-offset: 4px; }
+.game-back span { font-size: 15px; }
+
+.game-hud {
+  top: 100px;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.hud-level, .hud-metrics {
+  border: 1px solid rgba(255,255,255,.68);
+  background: rgba(250,254,255,.58);
+  box-shadow: 0 12px 35px rgba(54,99,122,.1);
+  backdrop-filter: blur(16px);
+}
+
+.hud-level {
+  display: grid;
+  min-width: 178px;
+  align-content: center;
+  gap: 5px;
+  padding: 13px 18px;
+  border-radius: 16px;
+}
+
+.hud-kicker {
+  color: #819ba6;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .17em;
+}
+
+.hud-level strong {
+  color: #34576a;
+  font-family: Manrope, "Segoe UI", sans-serif;
+  font-size: 15px;
+  letter-spacing: -.03em;
+}
+
+.hud-metrics {
+  display: flex;
+  align-items: stretch;
+  border-radius: 16px;
+}
+
+.hud-stat {
+  display: flex;
+  min-width: 112px;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 16px;
+}
+
+.hud-stat + .hud-stat { border-left: 1px solid rgba(98,139,155,.15); }
+
+.hud-stat-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255,226,164,.66);
+  color: #a67636;
+  font-size: 16px;
+}
+
+.hud-stat:nth-child(2) .hud-stat-icon { background: rgba(193,229,239,.66); color: #57879a; }
+.hud-stat:nth-child(3) .hud-stat-icon { background: rgba(202,233,219,.72); color: #558c78; }
+.passenger-icon { position: relative; font-size: 10px; }
+.passenger-icon::after { position: absolute; top: 8px; right: 7px; width: 5px; height: 5px; border: 1px solid #f4fbf8; border-radius: 50%; background: currentColor; content: ""; }
+
+.hud-stat > span:last-child { display: grid; gap: 3px; }
+.hud-stat small { color: #81969e; font-size: 9px; font-weight: 600; }
+.hud-stat strong { color: #3e6172; font-family: Manrope, "Segoe UI", sans-serif; font-size: 13px; font-weight: 800; }
+
+.environment-footer {
+  bottom: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #587a89;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.environment-note, .camera-hint {
+  padding: 10px 13px;
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 999px;
+  background: rgba(250,254,255,.4);
+  backdrop-filter: blur(12px);
+}
+
+.environment-note { color: #527787; }
+.environment-note span { margin-right: 5px; color: #d3a24e; }
+.camera-hint { color: #67818e; }
+
+@media (max-width: 700px) {
+  .game-topbar { top: 14px; grid-template-columns: 1fr auto; gap: 8px; }
+  .preview-badge { grid-column: 1 / -1; grid-row: 2; justify-self: start; padding: 7px 10px; font-size: 7px; }
+  .game-back { grid-column: 2; grid-row: 1; min-height: 36px; padding: 0 11px; }
+  .game-hud { top: 115px; flex-direction: column; gap: 9px; }
+  .hud-level { min-width: 0; width: max-content; padding: 10px 14px; }
+  .hud-level strong { font-size: 13px; }
+  .hud-metrics { justify-content: space-between; }
+  .hud-stat { min-width: 0; flex: 1; gap: 6px; padding: 9px 8px; }
+  .hud-stat-icon { width: 26px; height: 26px; border-radius: 9px; font-size: 14px; }
+  .hud-stat small { font-size: 8px; }
+  .hud-stat strong { font-size: 11px; }
+  .environment-footer { bottom: 14px; flex-direction: column; align-items: flex-start; }
+  .environment-note, .camera-hint { padding: 8px 11px; font-size: 9px; }
+}
+
+@media (max-width: 380px) {
+  .game-topbar, .game-hud, .environment-footer { right: 12px; left: 12px; }
+  .hud-stat { gap: 4px; padding: 8px 6px; }
+  .hud-stat-icon { width: 23px; height: 23px; }
+  .hud-stat small { font-size: 7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-back { transition: none; }
+}
