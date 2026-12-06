@@ -1,4 +1,5 @@
 import { saveLevelResult } from "./progress.js";
+import { playSoundEffect, setTaxiEngineIntensity } from "./audio.js";
 
 const CLOUDS = [
   { x: 0.11, y: 0.12, scale: 0.72, speed: 8, alpha: 0.28, depth: 0.2 },
@@ -602,7 +603,10 @@ function drawExhaust(context, particles, cameraX, cameraY, width, height) {
 }
 
 function drawTaxi(context, taxi, time, cameraX, cameraY, width, height, invulnerabilityTime, motionEnabled) {
-  const bob = taxi.phase === "landed" ? 0 : Math.sin(time * 4.2) * 2.2;
+  const flightMotion = Math.max(taxi.throttle, Math.min(1, Math.hypot(taxi.velocityX, taxi.velocityY) / 340));
+  const bob = taxi.phase === "landed"
+    ? 0
+    : Math.sin(time * (4.2 + flightMotion * 1.2)) * (1.8 + flightMotion * 1.4);
   const scale = taxi.size / 120;
   const screenX = width / 2 + taxi.x - cameraX;
   const screenY = height / 2 + taxi.y - cameraY + bob + taxi.visualOffsetY;
@@ -1432,7 +1436,7 @@ export function createEnvironment(
   let checkpointPlatformId = null;
   let checkpointSnapshot = null;
   let passengerAnimation = null;
-  let pickupAudioContext = null;
+  let engineAudioElapsed = 0;
   let taxi = {
     x: 0,
     y: 0,
@@ -1495,6 +1499,7 @@ export function createEnvironment(
 
   function setLightningFlightStatus(message, state) {
     if (!lightningStatusActive) {
+      playSoundEffect("warning");
       deferredFlightStatus = {
         message: flightStatus.textContent,
         state: flightStatus.parentElement.dataset.state || "flying",
@@ -1564,6 +1569,7 @@ export function createEnvironment(
       warningLevel === 2 ? "Critical fuel — land at a marked refuel station now" : "Low fuel — land at a marked refuel station",
       warningLevel === 2 ? "fuel-critical" : "fuel-low",
     );
+    playSoundEffect("warning");
   }
 
   function consumeFuel(amount) {
@@ -1606,6 +1612,7 @@ export function createEnvironment(
       warningLevel === 2 ? "Only seconds left — finish the delivery now" : "Mission time is running low",
       warningLevel === 2 ? "time-critical" : "time-warning",
     );
+    playSoundEffect("warning");
   }
 
   function clearMovementInputs() {
@@ -1654,6 +1661,7 @@ export function createEnvironment(
     retryButton.textContent = checkpointSnapshot ? "Retry from checkpoint" : "Retry level";
     gameOverOverlay.hidden = false;
     setFlightStatus(failure.status, failure.state);
+    playSoundEffect("failure");
     gameOverTitle.focus({ preventScroll: true });
   }
 
@@ -1733,6 +1741,7 @@ export function createEnvironment(
       elapsed: 0,
     };
     updateHealthDisplay();
+    playSoundEffect("collision");
 
     if (health === 0) {
       finishGame("health");
@@ -2027,6 +2036,7 @@ export function createEnvironment(
     clearLightningFlightStatus();
     levelCompleted = true;
     gameStarted = false;
+    playSoundEffect("victory");
     const twoStarThreshold = passengers.length * 150;
     const threeStarThreshold = passengers.length * 200 + 100;
     const stars = score >= threeStarThreshold ? 3 : score >= twoStarThreshold ? 2 : 1;
@@ -2094,35 +2104,6 @@ export function createEnvironment(
     pickupButton.setAttribute("aria-label", accessibleLabel);
   }
 
-  function playPassengerSound(frequency) {
-    if (!window.AudioContext) return;
-    try {
-      if (localStorage.getItem("sky-taxi.sound") === "false") return;
-      if (!pickupAudioContext) pickupAudioContext = new window.AudioContext();
-      if (pickupAudioContext.state !== "running") {
-        pickupAudioContext.resume().catch((error) => {
-          console.error("Sky Taxi could not resume its pickup sound.", error);
-        });
-      }
-
-      const oscillator = pickupAudioContext.createOscillator();
-      const gain = pickupAudioContext.createGain();
-      const now = pickupAudioContext.currentTime;
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency, now);
-      oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.5, now + 0.12);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.11, now + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-      oscillator.connect(gain);
-      gain.connect(pickupAudioContext.destination);
-      oscillator.start(now);
-      oscillator.stop(now + 0.31);
-    } catch (error) {
-      console.error("Sky Taxi could not play its passenger sound.", error);
-    }
-  }
-
   function collectPassenger() {
     if (taxi.phase !== "landed") return;
     const passenger = getWaitingPassenger(taxi.landedPlatformId);
@@ -2144,7 +2125,7 @@ export function createEnvironment(
     updateDeliveryObjectives();
     updateInteractionButton();
     setFlightStatus(`Passenger aboard — follow the ${getPlatformName(passenger.destinationPlatformId)} marker`, "pickup");
-    playPassengerSound(660);
+    playSoundEffect("pickup");
   }
 
   function deliverPassenger(passenger) {
@@ -2176,7 +2157,7 @@ export function createEnvironment(
       ? `Mission complete! +${DELIVERY_REWARD} points`
       : `Delivered! +${DELIVERY_REWARD} points · ${deliveredCount}/${passengers.length}`;
     setFlightStatus(message, "delivery");
-    playPassengerSound(880);
+    playSoundEffect("dropoff");
     if (deliveredCount === passengers.length) completeLevel();
   }
 
@@ -2297,6 +2278,7 @@ export function createEnvironment(
     taxi.targetRotation = 0;
     updateInteractionButton();
     setFlightStatus("Landing gently…", "landing");
+    playSoundEffect("landing");
   }
 
   function resolvePlatformCollisions(previousX, previousY) {
@@ -2660,6 +2642,7 @@ export function createEnvironment(
           taxi.targetRotation = Math.atan2(input.y, input.x);
           updateInteractionButton();
           setFlightStatus("Taking off…", "takeoff");
+          playSoundEffect("takeoff");
         }
       } else if (taxi.phase === "taking-off") {
         taxi.phaseTime += delta;
@@ -3236,6 +3219,16 @@ export function createEnvironment(
     if (gameStarted) updateTaxi(delta, previousTime, previousHazardTime);
     updatePassengerAnimation(delta);
     if (gameStarted || levelCompleted || gameOver) updateExhaust(delta);
+    engineAudioElapsed += delta;
+    if (engineAudioElapsed >= 0.08) {
+      const engineActive = gameStarted && (taxi.phase === "flying" || taxi.phase === "taking-off");
+      const flightSpeed = Math.hypot(taxi.velocityX, taxi.velocityY);
+      const engineIntensity = engineActive
+        ? Math.max(0.16, Math.min(1, flightSpeed / 340 + taxi.throttle * 0.28))
+        : 0;
+      setTaxiEngineIntensity(engineIntensity);
+      engineAudioElapsed = 0;
+    }
     camera.targetX = taxi.x + taxi.velocityX * 0.12;
     camera.targetY = taxi.y + taxi.velocityY * 0.12;
     clampCamera();
@@ -3337,9 +3330,7 @@ export function createEnvironment(
         button.removeEventListener("lostpointercapture", handleTouchUp);
       }
       pickupButton.removeEventListener("click", handlePassengerAction);
-      if (pickupAudioContext && pickupAudioContext.state !== "closed") {
-        pickupAudioContext.close();
-      }
+      setTaxiEngineIntensity(0);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("blur", handleWindowBlur);

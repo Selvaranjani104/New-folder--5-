@@ -462,6 +462,10 @@ h1 span { color: #e9aa45; }
 .level-status { color: #9aaeb0; font-size: 9px; font-weight: 600; letter-spacing: .06em; }
 .info-note { margin-top: 20px; padding: 11px 13px; border-radius: 12px; background: #fff6e3; color: #927344; font-size: 11px; line-height: 1.55; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 22px; padding: 15px 0; border-top: 1px solid #e6efed; border-bottom: 1px solid #e6efed; }
+.volume-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(82px, 124px) 34px; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #e6efed; }
+.volume-control { width: 100%; min-width: 0; margin: 0; accent-color: #d7a348; cursor: pointer; }
+.volume-control:focus-visible { outline: 3px solid #4d94aa; outline-offset: 3px; }
+.volume-value { color: #688293; font-size: 10px; font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
 .setting-copy { display: grid; gap: 4px; }
 .setting-copy strong { color: #425f6d; font-size: 12px; }
 .setting-copy span { color: #81969d; font-size: 11px; }

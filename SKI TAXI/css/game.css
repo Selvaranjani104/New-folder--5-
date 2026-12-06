@@ -4,6 +4,12 @@
   overflow: hidden;
   isolation: isolate;
   background: #b7deed;
+  animation: level-arrive .58s cubic-bezier(.2, .75, .25, 1) both;
+}
+
+@keyframes level-arrive {
+  from { opacity: 0; transform: translateY(8px) scale(1.008); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .environment-canvas, .game-vignette {
@@ -380,8 +386,18 @@
   padding: 22px;
   background: rgba(40, 76, 96, .28);
   backdrop-filter: blur(7px);
+  animation: overlay-wash-in .25s ease both;
 }
 .level-overlay[hidden] { display: none; }
+.level-overlay:not([hidden]) > .tutorial-card,
+.level-overlay:not([hidden]) > .completion-card {
+  animation: overlay-card-in .42s cubic-bezier(.18, .8, .25, 1.12) both;
+}
+@keyframes overlay-wash-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-card-in {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 .tutorial-card, .completion-card {
   width: min(460px, 100%);
   max-height: calc(100% - 8px);
@@ -540,7 +556,13 @@
   text-decoration: none;
 }
 .game-over-icon { border-color: rgba(220, 125, 112, .52); background: #ffebe6; color: #b45b52; }
+.game-over-overlay:not([hidden]) .game-over-icon { animation: failure-arrive .46s cubic-bezier(.18, .8, .25, 1.25) both; }
 .game-over-menu-button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+@keyframes failure-arrive {
+  0% { opacity: 0; transform: scale(.65) rotate(-12deg); }
+  70% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
 .completion-overlay[data-variant="final-victory"] {
   background: radial-gradient(circle at 50% 24%, rgba(255, 218, 133, .42), rgba(42, 34, 73, .72));
 }
@@ -663,6 +685,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .game-shell,
+  .level-overlay:not([hidden]),
+  .level-overlay:not([hidden]) > .tutorial-card,
+  .level-overlay:not([hidden]) > .completion-card,
+  .game-over-overlay:not([hidden]) .game-over-icon { animation: none; }
   .completion-overlay[data-variant="final-victory"] .completion-star { animation: none; }
 }
 

@@ -1,6 +1,13 @@
 import { LEVELS } from "./levels.js";
 import { readPlayerProgress } from "./progress.js";
 import { createSky } from "./sky.js";
+import {
+  getAudioSettings,
+  setMusicEnabled,
+  setMusicVolume,
+  setSoundEnabled,
+  setSoundVolume,
+} from "./audio.js";
 
 const dialog = document.querySelector(".modal");
 const modalContent = document.querySelector(".modal-content");
@@ -30,8 +37,6 @@ playerProgress.textContent = `${savedProgress.completedLevels.length} / ${LEVELS
 const sky = createSky(canvas, motionPreference);
 const storedMotion = localStorage.getItem("sky-taxi.motion");
 let motionEnabled = storedMotion === null ? !motionPreference.matches : storedMotion === "true";
-let soundEnabled = localStorage.getItem("sky-taxi.sound") !== "false";
-let musicEnabled = localStorage.getItem("sky-taxi.music") !== "false";
 const storedControls = localStorage.getItem("sky-taxi.controls");
 let controlsPreference = storedControls === "touch" ? "touch" : "keyboard";
 let transitionTimeout;
@@ -95,14 +100,24 @@ const views = {
       <p class="modal-kicker">MAKE YOURSELF AT HOME</p>
     </div>
     <h2 id="dialog-title">Settings</h2>
-    <p class="modal-description">Set things up just the way you like. Preferences are saved on this device.</p>
+    <p class="modal-description">Set things up just the way you like. Audio starts after your first interaction; preferences are saved on this device.</p>
     <label class="setting-row">
       <span class="setting-copy"><strong>Sound effects</strong><span>Little details from your flight</span></span>
       <span class="switch"><input type="checkbox" data-preference="sound" aria-label="Enable sound effects"><span class="switch-track"></span></span>
     </label>
+    <label class="volume-row">
+      <span class="setting-copy"><strong>Sound volume</strong><span>Engines, chimes, and warnings</span></span>
+      <input class="volume-control" type="range" min="0" max="1" step="0.01" data-preference="sound-volume" aria-label="Sound effects volume" aria-valuetext="68 percent">
+      <output class="volume-value" data-volume-output="sound-volume">68%</output>
+    </label>
     <label class="setting-row">
       <span class="setting-copy"><strong>Music</strong><span>A soundtrack for the skies</span></span>
       <span class="switch"><input type="checkbox" data-preference="music" aria-label="Enable music"><span class="switch-track"></span></span>
+    </label>
+    <label class="volume-row">
+      <span class="setting-copy"><strong>Music volume</strong><span>Soft ambient flight music</span></span>
+      <input class="volume-control" type="range" min="0" max="1" step="0.01" data-preference="music-volume" aria-label="Music volume" aria-valuetext="42 percent">
+      <output class="volume-value" data-volume-output="music-volume">42%</output>
     </label>
     <label class="setting-row">
       <span class="setting-copy"><strong>Floating clouds</strong><span>Subtle motion in the sky</span></span>
@@ -147,8 +162,17 @@ function openDialog(view) {
     modalContent.removeAttribute("aria-hidden");
     dialog.classList.remove("is-loading");
     if (view === "settings") {
-      modalContent.querySelector('[data-preference="sound"]').checked = soundEnabled;
-      modalContent.querySelector('[data-preference="music"]').checked = musicEnabled;
+      const audioSettings = getAudioSettings();
+      modalContent.querySelector('[data-preference="sound"]').checked = audioSettings.soundEnabled;
+      modalContent.querySelector('[data-preference="music"]').checked = audioSettings.musicEnabled;
+      const soundVolumeControl = modalContent.querySelector('[data-preference="sound-volume"]');
+      const musicVolumeControl = modalContent.querySelector('[data-preference="music-volume"]');
+      soundVolumeControl.value = String(audioSettings.soundVolume);
+      musicVolumeControl.value = String(audioSettings.musicVolume);
+      soundVolumeControl.setAttribute("aria-valuetext", `${Math.round(audioSettings.soundVolume * 100)} percent`);
+      musicVolumeControl.setAttribute("aria-valuetext", `${Math.round(audioSettings.musicVolume * 100)} percent`);
+      modalContent.querySelector('[data-volume-output="sound-volume"]').value = `${Math.round(audioSettings.soundVolume * 100)}%`;
+      modalContent.querySelector('[data-volume-output="music-volume"]').value = `${Math.round(audioSettings.musicVolume * 100)}%`;
       modalContent.querySelector('[data-preference="motion"]').checked = motionEnabled && !motionPreference.matches;
       modalContent.querySelector("[data-controls]").value = controlsPreference;
     }
@@ -177,16 +201,31 @@ modalContent.addEventListener("click", (event) => {
   if (event.target.closest("[data-back]")) returnToMenu();
 });
 
+modalContent.addEventListener("input", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement) || target.type !== "range") return;
+  const volume = Number(target.value);
+  if (target.dataset.preference === "sound-volume") {
+    setSoundVolume(volume);
+  } else if (target.dataset.preference === "music-volume") {
+    setMusicVolume(volume);
+  } else {
+    return;
+  }
+
+  const output = modalContent.querySelector(`[data-volume-output="${target.dataset.preference}"]`);
+  if (output instanceof HTMLOutputElement) output.value = `${Math.round(volume * 100)}%`;
+  target.setAttribute("aria-valuetext", `${Math.round(volume * 100)} percent`);
+});
+
 modalContent.addEventListener("change", (event) => {
   const target = event.target;
   if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
 
   if (target.dataset.preference === "sound") {
-    soundEnabled = target.checked;
-    localStorage.setItem("sky-taxi.sound", String(soundEnabled));
+    setSoundEnabled(target.checked);
   } else if (target.dataset.preference === "music") {
-    musicEnabled = target.checked;
-    localStorage.setItem("sky-taxi.music", String(musicEnabled));
+    setMusicEnabled(target.checked);
   } else if (target.dataset.preference === "motion") {
     motionEnabled = target.checked;
     localStorage.setItem("sky-taxi.motion", String(motionEnabled));
