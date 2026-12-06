@@ -306,6 +306,7 @@
 .environment-note[data-state="approach"] { border-color: rgba(227, 192, 119, .72); background: rgba(255, 249, 229, .76); color: #8a6b3f; }
 .environment-note[data-state="pickup"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
 .environment-note[data-state="delivery"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
+.environment-note[data-state="checkpoint"] { border-color: rgba(115, 190, 177, .72); background: rgba(231, 250, 245, .86); color: #377c70; }
 .environment-note[data-state="damage"] { border-color: rgba(220, 125, 112, .72); background: rgba(255, 239, 234, .9); color: #a64e49; }
 .keyboard-instructions, .touch-instructions { color: #67818e; }
 .touch-instructions { display: none; }

@@ -200,7 +200,7 @@ function drawIsland(context, island, worldWidth, worldHeight, viewportWidth, vie
   context.restore();
 }
 
-function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, time, cameraX, cameraY, landed) {
+function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, time, cameraX, cameraY, landed, checkpointActive) {
   const { x, top, width, zoneWidth } = bounds;
   const pulse = 0.72 + Math.sin(time * 3 + platform.phase) * 0.18;
   context.save();
@@ -296,14 +296,49 @@ function drawPlatform(context, platform, bounds, viewportWidth, viewportHeight, 
     context.arc(0, -31, 4 + pulse, 0, Math.PI * 2);
     context.fill();
   }
+  if (platform.checkpoint) {
+    const markerX = width * 0.34;
+    const markerY = -30;
+    const markerColor = checkpointActive ? "#4caa91" : "#71aebe";
+    context.strokeStyle = `rgba(235, 255, 249, ${0.62 + pulse * 0.3})`;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(markerX, markerY + 9);
+    context.lineTo(markerX, markerY + 20);
+    context.stroke();
+    context.save();
+    context.translate(markerX, markerY);
+    context.rotate(Math.PI / 4);
+    context.fillStyle = markerColor;
+    context.fillRect(-6, -6, 12, 12);
+    context.strokeStyle = "#f4ffff";
+    context.lineWidth = 1.2;
+    context.strokeRect(-6, -6, 12, 12);
+    context.restore();
+    context.fillStyle = markerColor;
+    context.font = '700 7px "Manrope", "Segoe UI", sans-serif';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("CP", markerX, markerY - 12);
+  }
   context.restore();
 }
 
 function getPlatformBounds(platform, worldWidth, worldHeight, time) {
   const width = platform.width * worldWidth;
+  let x = platform.x * worldWidth;
+  let top = platform.y * worldHeight + Math.sin(time * 1.1 + platform.phase) * 3;
+  if (platform.motion) {
+    const offset = Math.sin(time * platform.motion.speed + platform.motion.phase) * platform.motion.amplitude;
+    if (platform.motion.axis === "x") {
+      x += offset * worldWidth;
+    } else {
+      top += offset * worldHeight;
+    }
+  }
   return {
-    x: platform.x * worldWidth,
-    top: platform.y * worldHeight + Math.sin(time * 1.1 + platform.phase) * 3,
+    x,
+    top,
     width,
     height: 24,
     zoneWidth: width * platform.zoneRatio,
@@ -942,23 +977,41 @@ export function createEnvironment(
   const windLabel = windDisplay.querySelector("[data-wind-label]");
   const actionLabel = pickupButton.querySelector("[data-action-label]");
   const completionTitle = completionOverlay.querySelector("[data-completion-title]");
+  const completionMessage = completionOverlay.querySelector("[data-completion-message]");
   const completionReward = completionOverlay.querySelector("[data-completion-reward]");
   const healthValue = healthDisplay.querySelector("[data-health-value]");
   const gameOverTitle = gameOverOverlay.querySelector("[data-game-over-title]");
+  const retryButton = gameOverOverlay.querySelector("[data-retry-game]");
   if (
     !(missionText instanceof HTMLElement)
     || !(progressBar instanceof HTMLElement)
     || !(actionLabel instanceof HTMLElement)
     || !(completionTitle instanceof HTMLElement)
+    || !(completionMessage instanceof HTMLElement)
     || !(completionReward instanceof HTMLElement)
     || !(healthValue instanceof HTMLElement)
     || !(gameOverTitle instanceof HTMLElement)
+    || !(retryButton instanceof HTMLButtonElement)
     || !(windArrow instanceof HTMLElement)
     || !(windLabel instanceof HTMLElement)
   ) {
     throw new Error("Sky Taxi could not initialize its mission, health, and recovery labels.");
   }
   for (const platform of platforms) {
+    if (platform.checkpoint !== undefined && typeof platform.checkpoint !== "boolean") {
+      throw new Error(`Sky Taxi platform "${platform.id}" has an invalid checkpoint setting.`);
+    }
+    if (platform.motion !== undefined && (
+      !platform.motion
+      || !["x", "y"].includes(platform.motion.axis)
+      || !Number.isFinite(platform.motion.amplitude)
+      || platform.motion.amplitude < 0
+      || !Number.isFinite(platform.motion.speed)
+      || platform.motion.speed < 0
+      || !Number.isFinite(platform.motion.phase)
+    )) {
+      throw new Error(`Sky Taxi platform "${platform.id}" has invalid movement settings.`);
+    }
     if (!platform.passenger) continue;
     if (!platform.passenger.destination || !platforms.some((target) => target.id === platform.passenger.destination)) {
       throw new Error(`Sky Taxi passenger at "${platform.id}" has no valid destination.`);
@@ -1034,6 +1087,8 @@ export function createEnvironment(
   let aboardCount = 0;
   let deliveredCount = 0;
   let score = 0;
+  let checkpointPlatformId = null;
+  let checkpointSnapshot = null;
   let passengerAnimation = null;
   let pickupAudioContext = null;
   let taxi = {
@@ -1049,6 +1104,7 @@ export function createEnvironment(
     phaseTime: 0,
     visualOffsetY: 0,
     landedPlatformId: null,
+    landedOffsetX: 0,
     platformContactId: null,
     contactLandable: false,
   };
@@ -1072,7 +1128,7 @@ export function createEnvironment(
   completionOverlay.hidden = true;
   gameOverOverlay.hidden = true;
   windDisplay.hidden = !wind;
-  deliveryObjectives.hidden = passengers.length !== 2;
+  deliveryObjectives.hidden = passengers.length < 2;
   updateHealthDisplay();
   updateWindIndicator();
 
@@ -1111,9 +1167,61 @@ export function createEnvironment(
     clearMovementInputs();
     pickupButton.disabled = true;
     gameOverTitle.textContent = "Taxi out of health";
+    retryButton.textContent = checkpointSnapshot ? "Retry from checkpoint" : "Retry level";
     gameOverOverlay.hidden = false;
     setFlightStatus("Out of health — retry or return to the menu", "damage");
     gameOverTitle.focus({ preventScroll: true });
+  }
+
+  function retryFromCheckpoint() {
+    if (!checkpointSnapshot) return false;
+    const platform = getCurrentPlatform(checkpointSnapshot.platformId);
+    if (!platform) {
+      throw new Error(`Sky Taxi checkpoint "${checkpointSnapshot.platformId}" is no longer available.`);
+    }
+
+    const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+    passengers.forEach((passenger, index) => {
+      passenger.status = checkpointSnapshot.passengerStatuses[index];
+    });
+    aboardCount = checkpointSnapshot.aboardCount;
+    deliveredCount = checkpointSnapshot.deliveredCount;
+    score = checkpointSnapshot.score;
+    health = MAX_HEALTH;
+    invulnerabilityTime = INVULNERABILITY_DURATION;
+    gameOver = false;
+    gameStarted = true;
+    levelCompleted = false;
+    passengerAnimation = null;
+    collisionAnimation = null;
+    exhaustParticles.length = 0;
+    taxi.x = bounds.x + checkpointSnapshot.offsetX;
+    taxi.y = bounds.top - taxi.size * 0.3;
+    taxi.velocityX = 0;
+    taxi.velocityY = 0;
+    taxi.rotation = 0;
+    taxi.targetRotation = 0;
+    taxi.throttle = 0;
+    taxi.phase = "landed";
+    taxi.phaseTime = 0;
+    taxi.visualOffsetY = 0;
+    taxi.landedPlatformId = platform.id;
+    taxi.landedOffsetX = checkpointSnapshot.offsetX;
+    taxi.platformContactId = null;
+    taxi.contactLandable = false;
+    clearMovementInputs();
+    gameOverOverlay.hidden = true;
+    updateHealthDisplay();
+    updatePassengerHud();
+    updateMissionIndicator();
+    updateInteractionButton();
+    setFlightStatus(`Checkpoint restored at ${getPlatformName(platform.id)}`, "checkpoint");
+    camera.targetX = taxi.x;
+    camera.targetY = taxi.y;
+    clampCamera();
+    camera.x = camera.targetX;
+    camera.y = camera.targetY;
+    return true;
   }
 
   function applyDamage(normalX, normalY) {
@@ -1175,14 +1283,14 @@ export function createEnvironment(
 
   function initializeDeliveryObjectives() {
     deliveryObjectives.replaceChildren();
-    if (passengers.length !== 2) return;
+    if (passengers.length < 2) return;
 
     passengers.forEach((passenger, index) => {
       const item = document.createElement("li");
       const number = document.createElement("span");
       const route = document.createElement("span");
       number.className = "objective-number";
-      number.textContent = `0${index + 1}`;
+      number.textContent = String(index + 1).padStart(2, "0");
       route.className = "objective-route";
       route.textContent = `${getPlatformName(passenger.pickupPlatformId)} → ${getPlatformName(passenger.destinationPlatformId)}`;
       item.dataset.state = passenger.status;
@@ -1201,8 +1309,34 @@ export function createEnvironment(
         ? "✓"
         : passenger.status === "aboard"
           ? "●"
-          : `0${index + 1}`;
+          : String(index + 1).padStart(2, "0");
     });
+  }
+
+  function saveCheckpointSnapshot(platform) {
+    const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+    checkpointSnapshot = {
+      platformId: platform.id,
+      offsetX: taxi.x - bounds.x,
+      passengerStatuses: passengers.map((passenger) => passenger.status),
+      aboardCount,
+      deliveredCount,
+      score,
+    };
+  }
+
+  function updateCheckpointSnapshot() {
+    if (taxi.phase !== "landed" || taxi.landedPlatformId !== checkpointPlatformId) return;
+    const platform = getCurrentPlatform(checkpointPlatformId);
+    if (platform) saveCheckpointSnapshot(platform);
+  }
+
+  function activateCheckpoint(platform) {
+    if (!platform || !platform.checkpoint || checkpointPlatformId === platform.id) return false;
+    checkpointPlatformId = platform.id;
+    saveCheckpointSnapshot(platform);
+    retryButton.textContent = "Retry from checkpoint";
+    return true;
   }
 
   function getWindState(atTime = time) {
@@ -1267,6 +1401,9 @@ export function createEnvironment(
     levelCompleted = true;
     gameStarted = false;
     completionTitle.textContent = `${level.title} complete!`;
+    completionMessage.textContent = passengers.length === 1
+      ? "Your passenger made it home safely. Beautiful flying!"
+      : "Every passenger made it home safely. Beautiful flying!";
     completionReward.textContent = `+${score} points`;
     completionOverlay.hidden = false;
     completionTitle.focus({ preventScroll: true });
@@ -1343,6 +1480,7 @@ export function createEnvironment(
       fromY: position.y,
       elapsed: 0,
     };
+    updateCheckpointSnapshot();
     updatePassengerHud();
     updateDeliveryObjectives();
     updateInteractionButton();
@@ -1371,6 +1509,7 @@ export function createEnvironment(
       toY: position.y,
       elapsed: 0,
     };
+    updateCheckpointSnapshot();
     updatePassengerHud();
     updateMissionIndicator();
     updateInteractionButton();
@@ -1477,6 +1616,7 @@ export function createEnvironment(
     const platform = getCurrentPlatform(taxi.landedPlatformId);
     if (!platform) return;
     const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+    taxi.x = bounds.x + taxi.landedOffsetX;
     taxi.y = bounds.top - taxi.size * 0.3;
   }
 
@@ -1484,6 +1624,7 @@ export function createEnvironment(
     taxi.phase = "landing";
     taxi.phaseTime = 0;
     taxi.landedPlatformId = platform.id;
+    taxi.landedOffsetX = taxi.x - bounds.x;
     taxi.platformContactId = null;
     taxi.contactLandable = false;
     taxi.y = bounds.top - taxi.size * 0.3;
@@ -1765,8 +1906,12 @@ export function createEnvironment(
         if (progress === 1) {
           taxi.phase = "landed";
           taxi.visualOffsetY = 0;
+          const checkpointSaved = activateCheckpoint(getCurrentPlatform(taxi.landedPlatformId));
           updateInteractionButton();
-          setFlightStatus(getLandedStatus(), "landed");
+          setFlightStatus(
+            checkpointSaved ? `Checkpoint saved at ${getPlatformName(taxi.landedPlatformId)}` : getLandedStatus(),
+            checkpointSaved ? "checkpoint" : "landed",
+          );
         }
       } else if (taxi.phase === "landed") {
         taxi.visualOffsetY = 0;
@@ -1789,6 +1934,7 @@ export function createEnvironment(
           taxi.y -= 30;
           taxi.visualOffsetY = 0;
           taxi.landedPlatformId = null;
+          taxi.landedOffsetX = 0;
           taxi.platformContactId = null;
           taxi.contactLandable = false;
           taxi.velocityX = input.x * 90;
@@ -1917,6 +2063,7 @@ export function createEnvironment(
         phaseTime: 0,
         visualOffsetY: 0,
         landedPlatformId: null,
+        landedOffsetX: 0,
         platformContactId: null,
         contactLandable: false,
       };
@@ -1927,6 +2074,8 @@ export function createEnvironment(
       camera.y *= worldHeight / oldWorldHeight;
       taxi.x *= worldWidth / oldWorldWidth;
       taxi.y *= worldHeight / oldWorldHeight;
+      taxi.landedOffsetX *= worldWidth / oldWorldWidth;
+      if (checkpointSnapshot) checkpointSnapshot.offsetX *= worldWidth / oldWorldWidth;
       taxi.velocityX *= worldWidth / oldWorldWidth;
       taxi.velocityY *= worldHeight / oldWorldHeight;
       clampTaxi();
@@ -1943,18 +2092,23 @@ export function createEnvironment(
     context.fillStyle = sky;
     context.fillRect(0, 0, width, height);
 
-    const sunGlow = context.createRadialGradient(width * 0.76, height * 0.25, 4, width * 0.76, height * 0.25, Math.max(width, height) * 0.46);
-    sunGlow.addColorStop(0, "rgba(255, 246, 209, .78)");
-    sunGlow.addColorStop(0.2, "rgba(255, 241, 203, .3)");
+    const sunX = skyTheme.sunX === undefined ? 0.76 : skyTheme.sunX;
+    const sunY = skyTheme.sunY === undefined ? 0.25 : skyTheme.sunY;
+    const sunColor = skyTheme.sunColor || "#fff3c9";
+    const sunGlowColor = skyTheme.sunGlow || "rgba(255, 246, 209, .78)";
+    const sunHaloColor = skyTheme.sunHalo || "rgba(255, 241, 203, .3)";
+    const sunGlow = context.createRadialGradient(width * sunX, height * sunY, 4, width * sunX, height * sunY, Math.max(width, height) * 0.46);
+    sunGlow.addColorStop(0, sunGlowColor);
+    sunGlow.addColorStop(0.2, sunHaloColor);
     sunGlow.addColorStop(1, "rgba(255, 241, 203, 0)");
     context.fillStyle = sunGlow;
     context.fillRect(0, 0, width, height);
 
     context.save();
     context.globalAlpha = 0.9;
-    context.fillStyle = "#fff3c9";
+    context.fillStyle = sunColor;
     context.beginPath();
-    context.arc(width * 0.76, height * 0.25, Math.min(width, height) * 0.052, 0, Math.PI * 2);
+    context.arc(width * sunX, height * sunY, Math.min(width, height) * 0.052, 0, Math.PI * 2);
     context.fill();
     context.restore();
 
@@ -1981,6 +2135,30 @@ export function createEnvironment(
     context.restore();
   }
 
+  function drawHighwayLanes(cameraX, cameraY) {
+    if (!skyTheme.highwayLanes) return;
+    context.save();
+    context.translate(width / 2 - cameraX * 0.18, height / 2 - cameraY * 0.18);
+    context.strokeStyle = skyTheme.laneColor || "rgba(255, 242, 226, .22)";
+    context.lineWidth = 1.5;
+    context.setLineDash([16, 20]);
+    for (let lane = 0; lane < 3; lane += 1) {
+      const laneY = worldHeight * (0.32 + lane * 0.035);
+      context.beginPath();
+      context.moveTo(-worldWidth * 0.12, laneY + 24);
+      context.bezierCurveTo(
+        worldWidth * 0.28,
+        laneY - 15,
+        worldWidth * 0.69,
+        laneY + 39,
+        worldWidth * 1.12,
+        laneY - 2,
+      );
+      context.stroke();
+    }
+    context.restore();
+  }
+
   function drawIslands(cameraX, cameraY) {
     for (const island of ISLANDS) {
       drawIsland(context, island, worldWidth, worldHeight, width, height, time, cameraX, cameraY);
@@ -2000,6 +2178,7 @@ export function createEnvironment(
         cameraX,
         cameraY,
         taxi.landedPlatformId === platform.id,
+        checkpointPlatformId === platform.id,
       );
     }
   }
@@ -2071,6 +2250,7 @@ export function createEnvironment(
     const cameraY = camera.y + ambientY;
 
     drawMountains(context, width, height, cameraX, cameraY, skyTheme);
+    drawHighwayLanes(cameraX, cameraY);
     drawCloudLayer(0.2, cameraX, cameraY);
     drawCloudLayer(0.24, cameraX, cameraY);
     drawIslands(cameraX, cameraY);
@@ -2184,6 +2364,9 @@ export function createEnvironment(
       if (gameOver || levelCompleted) return;
       gameStarted = true;
       setFlightStatus("Fly to the glowing start pad and land gently", "flying");
+    },
+    retryFromCheckpoint() {
+      return retryFromCheckpoint();
     },
     destroy() {
       window.cancelAnimationFrame(animationId);

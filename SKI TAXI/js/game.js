@@ -90,6 +90,10 @@ function restartLevel() {
   window.location.reload();
 }
 
+function retryGame() {
+  if (!environment.retryFromCheckpoint()) restartLevel();
+}
+
 function goToNextLevel() {
   const nextPlayableLevel = LEVELS.find((candidate) => (
     candidate.id > level.id && candidate.status === "Playable"
@@ -103,12 +107,12 @@ if (!LEVELS.some((candidate) => candidate.id > level.id && candidate.status === 
 if (level.id === 1) startLevelButton.addEventListener("click", startLevel);
 restartLevelButton.addEventListener("click", restartLevel);
 nextLevelButton.addEventListener("click", goToNextLevel);
-retryGameButton.addEventListener("click", restartLevel);
+retryGameButton.addEventListener("click", retryGame);
 
 window.addEventListener("pagehide", () => {
   environment.destroy();
   startLevelButton.removeEventListener("click", startLevel);
   restartLevelButton.removeEventListener("click", restartLevel);
   nextLevelButton.removeEventListener("click", goToNextLevel);
-  retryGameButton.removeEventListener("click", restartLevel);
+  retryGameButton.removeEventListener("click", retryGame);
 }, { once: true });
