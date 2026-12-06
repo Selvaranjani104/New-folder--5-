@@ -41,12 +41,12 @@ const MAX_HEALTH = 3;
 const INVULNERABILITY_DURATION = 1.35;
 const COLLISION_ANIMATION_DURATION = 0.58;
 
-function drawCloud(context, x, y, scale, alpha) {
+function drawCloud(context, x, y, scale, alpha, color = "#fff", highlight = "#cce8f1") {
   context.save();
   context.translate(x, y);
   context.scale(scale, scale);
   context.globalAlpha = alpha;
-  context.fillStyle = "#fff";
+  context.fillStyle = color;
   context.beginPath();
   context.ellipse(0, 10, 58, 18, 0, 0, Math.PI * 2);
   context.ellipse(-31, 0, 31, 23, 0, 0, Math.PI * 2);
@@ -54,7 +54,7 @@ function drawCloud(context, x, y, scale, alpha) {
   context.ellipse(38, 2, 30, 22, 0, 0, Math.PI * 2);
   context.fill();
   context.globalAlpha = alpha * 0.35;
-  context.fillStyle = "#cce8f1";
+  context.fillStyle = highlight;
   context.beginPath();
   context.ellipse(3, 18, 48, 9, 0, 0, Math.PI * 2);
   context.fill();
@@ -812,12 +812,21 @@ function drawBird(context, radius, time, phase) {
   context.fill();
 }
 
-function drawObstacle(context, obstacle, worldWidth, worldHeight, time) {
+function getLightningPhase(obstacle, atTime) {
+  const { period, warningDuration, activeDuration, phase } = obstacle.schedule;
+  const cyclePosition = ((atTime + phase) % period + period) % period;
+  if (cyclePosition < warningDuration) return "warning";
+  if (cyclePosition < warningDuration + activeDuration) return "active";
+  return "idle";
+}
+
+function drawObstacle(context, obstacle, worldWidth, worldHeight, time, hazardTime) {
   const radius = obstacle.radius
     ? obstacle.radius * worldWidth
     : Math.hypot(obstacle.width * worldWidth, obstacle.height * worldHeight) / 2;
-  const barrierWidth = obstacle.type === "barrier" ? obstacle.width * worldWidth : 0;
-  const barrierHeight = obstacle.type === "barrier" ? obstacle.height * worldHeight : 0;
+  const isRectObstacle = obstacle.type === "barrier" || obstacle.type === "lightning";
+  const barrierWidth = isRectObstacle ? obstacle.width * worldWidth : 0;
+  const barrierHeight = isRectObstacle ? obstacle.height * worldHeight : 0;
   context.save();
   if (obstacle.rotation) context.rotate(obstacle.rotation);
   if (obstacle.type === "cloud") {
@@ -845,6 +854,24 @@ function drawObstacle(context, obstacle, worldWidth, worldHeight, time) {
     context.lineTo(barrierWidth / 2 - 4, 0);
     context.stroke();
     context.setLineDash([]);
+  } else if (obstacle.type === "lightning") {
+    const phase = getLightningPhase(obstacle, hazardTime);
+    const boltColor = phase === "active" ? "#e9f8ff" : phase === "warning" ? "#ffd777" : "#b2c3d5";
+    context.globalAlpha = phase === "active" ? 1 : phase === "warning" ? 0.84 : 0.3;
+    context.strokeStyle = boltColor;
+    context.shadowColor = boltColor;
+    context.shadowBlur = phase === "active" ? 24 : phase === "warning" ? 9 : 0;
+    context.lineWidth = Math.max(2.5, barrierWidth * 0.13);
+    context.lineJoin = "round";
+    context.beginPath();
+    context.moveTo(0, -barrierHeight / 2);
+    context.lineTo(-barrierWidth * 0.18, -barrierHeight * 0.14);
+    context.lineTo(barrierWidth * 0.16, -barrierHeight * 0.14);
+    context.lineTo(-barrierWidth * 0.14, barrierHeight * 0.2);
+    context.lineTo(barrierWidth * 0.16, barrierHeight * 0.2);
+    context.lineTo(0, barrierHeight / 2);
+    context.stroke();
+    context.shadowBlur = 0;
   } else if (obstacle.type === "balloon") {
     const balloon = context.createRadialGradient(-radius * 0.25, -radius * 0.3, 1, 0, 0, radius);
     balloon.addColorStop(0, "#ffe8a4");
@@ -884,14 +911,14 @@ function drawObstacle(context, obstacle, worldWidth, worldHeight, time) {
   }
 
   if (obstacle.dangerous !== false) {
-    const warningTop = obstacle.type === "barrier"
+    const warningTop = isRectObstacle
       ? -barrierHeight / 2 - 16
       : -radius - 15;
     context.strokeStyle = "rgba(224, 153, 99, .86)";
     context.lineWidth = 1.5;
     context.setLineDash([3, 4]);
     context.beginPath();
-    if (obstacle.type === "barrier") {
+    if (isRectObstacle) {
       context.roundRect(
         -barrierWidth / 2 - 7,
         -barrierHeight / 2 - 7,
@@ -972,6 +999,24 @@ export function createEnvironment(
   if (level.sky !== undefined && (!level.sky || typeof level.sky !== "object")) {
     throw new Error(`Sky Taxi level "${level.title}" has an invalid sky theme.`);
   }
+  if (level.sky && level.sky.rain !== undefined && (
+    !level.sky.rain
+    || !Number.isFinite(level.sky.rain.density)
+    || level.sky.rain.density <= 0
+    || level.sky.rain.density > 0.001
+    || !Number.isInteger(level.sky.rain.maxDrops)
+    || level.sky.rain.maxDrops < 40
+    || level.sky.rain.maxDrops > 180
+    || !Number.isFinite(level.sky.rain.speed)
+    || level.sky.rain.speed <= 0
+    || !Number.isFinite(level.sky.rain.drift)
+    || !Number.isFinite(level.sky.rain.opacity)
+    || level.sky.rain.opacity < 0
+    || level.sky.rain.opacity > 1
+    || typeof level.sky.rain.color !== "string"
+  )) {
+    throw new Error(`Sky Taxi level "${level.title}" has invalid rain settings.`);
+  }
   if (level.wind !== undefined && (
     !level.wind
     || !Number.isFinite(level.wind.angle)
@@ -986,6 +1031,40 @@ export function createEnvironment(
     || !Number.isFinite(level.wind.phase)
   )) {
     throw new Error(`Sky Taxi level "${level.title}" has invalid wind settings.`);
+  }
+  if (level.wind && level.wind.zones !== undefined) {
+    if (!Array.isArray(level.wind.zones)) {
+      throw new Error(`Sky Taxi level "${level.title}" has invalid wind zones.`);
+    }
+    const windZoneIds = new Set();
+    for (const zone of level.wind.zones) {
+      if (
+        !zone
+        || typeof zone.id !== "string"
+        || !zone.id
+        || windZoneIds.has(zone.id)
+        || typeof zone.label !== "string"
+        || !zone.label
+        || !Number.isFinite(zone.x)
+        || zone.x < 0
+        || zone.x > 1
+        || !Number.isFinite(zone.y)
+        || zone.y < 0
+        || zone.y > 1
+        || !Number.isFinite(zone.width)
+        || zone.width <= 0
+        || zone.width > 1
+        || !Number.isFinite(zone.height)
+        || zone.height <= 0
+        || zone.height > 1
+        || !Number.isFinite(zone.angle)
+        || !Number.isFinite(zone.strength)
+        || zone.strength <= 0
+      ) {
+        throw new Error(`Sky Taxi level "${level.title}" has an invalid wind zone.`);
+      }
+      windZoneIds.add(zone.id);
+    }
   }
   if (level.hazardSpeed !== undefined && (
     !Number.isFinite(level.hazardSpeed)
@@ -1012,6 +1091,7 @@ export function createEnvironment(
   const platforms = level.platforms;
   const obstacles = level.obstacles || [];
   const skyTheme = level.sky || {};
+  const rainConfig = skyTheme.rain || null;
   const wind = level.wind || null;
   const fuelConfig = level.fuel;
   const hazardSpeed = level.hazardSpeed === undefined ? 1 : level.hazardSpeed;
@@ -1019,6 +1099,7 @@ export function createEnvironment(
   const progressBar = missionIndicator.querySelector("[data-level-progress]");
   const windArrow = windDisplay.querySelector("[data-wind-arrow]");
   const windLabel = windDisplay.querySelector("[data-wind-label]");
+  const windCaption = windDisplay.querySelector(".wind-label small");
   const actionLabel = pickupButton.querySelector("[data-action-label]");
   const completionTitle = completionOverlay.querySelector("[data-completion-title]");
   const completionMessage = completionOverlay.querySelector("[data-completion-message]");
@@ -1057,6 +1138,7 @@ export function createEnvironment(
     || !(clockValue instanceof HTMLElement)
     || !(windArrow instanceof HTMLElement)
     || !(windLabel instanceof HTMLElement)
+    || !(windCaption instanceof HTMLElement)
   ) {
     throw new Error("Sky Taxi could not initialize its mission, health, and recovery labels.");
   }
@@ -1091,16 +1173,30 @@ export function createEnvironment(
   }
   for (const obstacle of obstacles) {
     const isBarrier = obstacle.type === "barrier";
+    const isLightning = obstacle.type === "lightning";
+    const isRectObstacle = isBarrier || isLightning;
     if (
       !Number.isFinite(obstacle.x)
       || !Number.isFinite(obstacle.y)
-      || !["cloud", "rock", "balloon", "bird", "barrier"].includes(obstacle.type)
-      || (isBarrier
+      || !["cloud", "rock", "balloon", "bird", "barrier", "lightning"].includes(obstacle.type)
+      || (isRectObstacle
         ? !Number.isFinite(obstacle.width)
           || obstacle.width <= 0
           || !Number.isFinite(obstacle.height)
           || obstacle.height <= 0
         : !Number.isFinite(obstacle.radius) || obstacle.radius <= 0)
+      || (isLightning && (
+        !obstacle.schedule
+        || !Number.isFinite(obstacle.schedule.period)
+        || obstacle.schedule.period <= 0
+        || !Number.isFinite(obstacle.schedule.warningDuration)
+        || obstacle.schedule.warningDuration <= 0
+        || !Number.isFinite(obstacle.schedule.activeDuration)
+        || obstacle.schedule.activeDuration <= 0
+        || obstacle.schedule.warningDuration + obstacle.schedule.activeDuration >= obstacle.schedule.period
+        || !Number.isFinite(obstacle.schedule.phase)
+      ))
+      || (!isLightning && obstacle.schedule !== undefined)
       || (obstacle.rotation !== undefined && !Number.isFinite(obstacle.rotation))
       || (obstacle.dangerous !== undefined && typeof obstacle.dangerous !== "boolean")
       || (obstacle.motion !== undefined && (
@@ -1143,6 +1239,7 @@ export function createEnvironment(
   let worldHeight = 0;
   let pixelRatio = 1;
   let time = 0;
+  let hazardTime = 0;
   let lastFrameTime = 0;
   let animationId = 0;
   let motionEnabled = !motionPreference.matches;
@@ -1185,6 +1282,7 @@ export function createEnvironment(
     contactLandable: false,
   };
   const exhaustParticles = [];
+  const rainDrops = [];
   const rewardAnimations = [];
   const objectiveItems = [];
   const directionInputs = {
@@ -1544,14 +1642,24 @@ export function createEnvironment(
     return true;
   }
 
-  function getWindState(atTime = time) {
+  function getWindState(atTime = hazardTime, position = taxi) {
     if (!wind) return null;
+    const positionX = position.x / worldWidth;
+    const positionY = position.y / worldHeight;
+    const zone = wind.zones
+      ? wind.zones.find((candidate) => (
+        Math.abs(positionX - candidate.x) <= candidate.width / 2
+        && Math.abs(positionY - candidate.y) <= candidate.height / 2
+      ))
+      : null;
     const phase = atTime * wind.gustSpeed + wind.phase;
-    const direction = wind.angle
-      + Math.sin(atTime * wind.directionSpeed + wind.phase) * wind.directionSwing;
+    const directionSwing = zone ? Math.min(wind.directionSwing, 0.12) : wind.directionSwing;
+    const direction = (zone ? zone.angle : wind.angle)
+      + Math.sin(atTime * wind.directionSpeed + wind.phase) * directionSwing;
     return {
       direction,
-      force: wind.strength * (1 + Math.sin(phase) * wind.gust),
+      force: (zone ? zone.strength : wind.strength) * (1 + Math.sin(phase) * wind.gust),
+      zone,
     };
   }
 
@@ -1564,7 +1672,10 @@ export function createEnvironment(
     const direction = directions[directionIndex];
     windArrow.style.transform = `rotate(${windState.direction}rad)`;
     windLabel.textContent = direction;
-    const accessibleLabel = `Wind pushing ${direction}`;
+    windCaption.textContent = windState.zone ? windState.zone.label : "Wind";
+    const accessibleLabel = windState.zone
+      ? `${windState.zone.label} gust zone pushing ${direction}`
+      : `Wind pushing ${direction}`;
     if (windDisplay.getAttribute("aria-label") !== accessibleLabel) {
       windDisplay.setAttribute("aria-label", accessibleLabel);
     }
@@ -2063,7 +2174,7 @@ export function createEnvironment(
     return position;
   }
 
-  function getBarrierPolygon(obstacle, position) {
+  function getRectObstaclePolygon(obstacle, position) {
     const halfWidth = obstacle.width * worldWidth / 2;
     const halfHeight = obstacle.height * worldHeight / 2;
     const rotation = obstacle.rotation || 0;
@@ -2080,7 +2191,7 @@ export function createEnvironment(
     }));
   }
 
-  function resolveObstacleCollisions(previousX, previousY, previousTime) {
+  function resolveObstacleCollisions(previousX, previousY, previousTime, previousHazardTime) {
     const destinationX = taxi.x;
     const destinationY = taxi.y;
     const travelDistance = Math.hypot(destinationX - previousX, destinationY - previousY);
@@ -2088,7 +2199,8 @@ export function createEnvironment(
     const taxiSteps = Math.max(1, Math.ceil(travelDistance / stepDistance));
 
     for (const obstacle of obstacles) {
-      const obstacleRadius = obstacle.type === "barrier" ? 0 : obstacle.radius * worldWidth;
+      const isRectObstacle = obstacle.type === "barrier" || obstacle.type === "lightning";
+      const obstacleRadius = isRectObstacle ? 0 : obstacle.radius * worldWidth;
       const startPosition = getObstaclePosition(obstacle, previousTime);
       const endPosition = getObstaclePosition(obstacle);
       const obstacleTravel = Math.hypot(
@@ -2099,12 +2211,15 @@ export function createEnvironment(
 
       for (let step = 1; step <= steps; step += 1) {
         const progress = step / steps;
+        const stepTime = previousTime + (time - previousTime) * progress;
+        const stepHazardTime = previousHazardTime + (hazardTime - previousHazardTime) * progress;
+        if (obstacle.type === "lightning" && getLightningPhase(obstacle, stepHazardTime) !== "active") continue;
         const candidateX = previousX + (destinationX - previousX) * progress;
         const candidateY = previousY + (destinationY - previousY) * progress;
-        const obstaclePosition = getObstaclePosition(obstacle, previousTime + (time - previousTime) * progress);
+        const obstaclePosition = getObstaclePosition(obstacle, stepTime);
         const taxiPolygon = getTaxiCollisionPolygon(candidateX, candidateY, taxi.size, taxi.rotation);
-        const contact = obstacle.type === "barrier"
-          ? getPolygonContact(taxiPolygon, getBarrierPolygon(obstacle, obstaclePosition))
+        const contact = isRectObstacle
+          ? getPolygonContact(taxiPolygon, getRectObstaclePolygon(obstacle, obstaclePosition))
           : getCirclePolygonContact(
             taxiPolygon,
             obstaclePosition.x * worldWidth,
@@ -2153,7 +2268,7 @@ export function createEnvironment(
     taxi.rotation += rotationDelta * (1 - Math.exp(-7 * delta));
   }
 
-  function updateTaxi(delta, previousTime) {
+  function updateTaxi(delta, previousTime, previousHazardTime) {
     if (!gameStarted || levelCompleted) return;
     const input = readMovementInput();
     const hasInput = input.x !== 0 || input.y !== 0;
@@ -2255,7 +2370,7 @@ export function createEnvironment(
     const previousY = taxi.y;
     taxi.x += taxi.velocityX * delta;
     taxi.y += taxi.velocityY * delta;
-    resolveObstacleCollisions(previousX, previousY, previousTime);
+    resolveObstacleCollisions(previousX, previousY, previousTime, previousHazardTime);
     resolvePlatformCollisions(previousX, previousY);
     clampTaxi();
 
@@ -2356,6 +2471,7 @@ export function createEnvironment(
       clampTaxi();
       clampCamera();
     }
+    syncRainDrops();
     draw();
   }
 
@@ -2388,9 +2504,9 @@ export function createEnvironment(
     context.restore();
 
     const haze = context.createLinearGradient(0, height * 0.37, 0, height * 0.8);
-    haze.addColorStop(0, "rgba(237, 248, 245, 0)");
-    haze.addColorStop(0.7, "rgba(240, 249, 242, .38)");
-    haze.addColorStop(1, "rgba(255, 244, 220, .22)");
+    haze.addColorStop(0, skyTheme.hazeClear || "rgba(237, 248, 245, 0)");
+    haze.addColorStop(0.7, skyTheme.hazeMid || "rgba(240, 249, 242, .38)");
+    haze.addColorStop(1, skyTheme.hazeBottom || "rgba(255, 244, 220, .22)");
     context.fillStyle = haze;
     context.fillRect(0, height * 0.3, width, height * 0.7);
   }
@@ -2404,9 +2520,97 @@ export function createEnvironment(
       const travel = ((cloud.x * worldWidth + time * cloud.speed) % (worldWidth + cloudWidth * 2) + worldWidth + cloudWidth * 2) % (worldWidth + cloudWidth * 2);
       const x = travel - cloudWidth;
       const y = cloud.y * worldHeight + Math.sin(time * 0.16 + cloud.x * 8) * 8;
-      drawCloud(context, x, y, cloud.scale, cloud.alpha);
-      drawCloud(context, x - worldWidth - cloudWidth, y, cloud.scale, cloud.alpha);
+      drawCloud(context, x, y, cloud.scale, cloud.alpha, skyTheme.cloudColor, skyTheme.cloudHighlight);
+      drawCloud(context, x - worldWidth - cloudWidth, y, cloud.scale, cloud.alpha, skyTheme.cloudColor, skyTheme.cloudHighlight);
     }
+    context.restore();
+  }
+
+  function drawWindZones(cameraX, cameraY) {
+    if (!wind || !wind.zones || wind.zones.length === 0) return;
+
+    context.save();
+    context.translate(width / 2 - cameraX, height / 2 - cameraY);
+    context.lineWidth = 1.5;
+    for (const zone of wind.zones) {
+      const zoneWidth = zone.width * worldWidth;
+      const zoneHeight = zone.height * worldHeight;
+      const left = zone.x * worldWidth - zoneWidth / 2;
+      const top = zone.y * worldHeight - zoneHeight / 2;
+      context.fillStyle = "rgba(176, 218, 234, .055)";
+      context.fillRect(left, top, zoneWidth, zoneHeight);
+      context.strokeStyle = "rgba(198, 229, 239, .32)";
+      context.setLineDash([9, 12]);
+      context.strokeRect(left, top, zoneWidth, zoneHeight);
+      context.setLineDash([]);
+      context.strokeStyle = "rgba(222, 241, 247, .48)";
+
+      const directionX = Math.cos(zone.angle);
+      const directionY = Math.sin(zone.angle);
+      for (let row = 0; row < 3; row += 1) {
+        const startX = left + zoneWidth * (0.25 + row * 0.24);
+        const startY = top + zoneHeight * (0.3 + (row % 2) * 0.38);
+        const endX = startX + directionX * 24;
+        const endY = startY + directionY * 24;
+        context.beginPath();
+        context.moveTo(startX, startY);
+        context.lineTo(endX, endY);
+        context.lineTo(endX - Math.cos(zone.angle - 0.55) * 6, endY - Math.sin(zone.angle - 0.55) * 6);
+        context.moveTo(endX, endY);
+        context.lineTo(endX - Math.cos(zone.angle + 0.55) * 6, endY - Math.sin(zone.angle + 0.55) * 6);
+        context.stroke();
+      }
+    }
+    context.restore();
+  }
+
+  function syncRainDrops() {
+    if (!rainConfig) {
+      rainDrops.length = 0;
+      return;
+    }
+
+    const targetCount = Math.min(
+      rainConfig.maxDrops,
+      Math.max(50, Math.round(width * height * rainConfig.density)),
+    );
+    while (rainDrops.length < targetCount) {
+      rainDrops.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        length: 10 + Math.random() * 12,
+        speed: rainConfig.speed * (0.78 + Math.random() * 0.44),
+      });
+    }
+    rainDrops.length = targetCount;
+  }
+
+  function updateRain(delta) {
+    if (!rainConfig) return;
+    for (const drop of rainDrops) {
+      drop.x += rainConfig.drift * delta;
+      drop.y += drop.speed * delta;
+      if (drop.y > height + drop.length) {
+        drop.y = -drop.length;
+        drop.x = Math.random() * width;
+      }
+      if (drop.x < -24) drop.x = width + 24;
+    }
+  }
+
+  function drawRain() {
+    if (!rainConfig || rainDrops.length === 0) return;
+    context.save();
+    context.globalAlpha = rainConfig.opacity;
+    context.strokeStyle = rainConfig.color;
+    context.lineWidth = 1;
+    context.lineCap = "round";
+    context.beginPath();
+    for (const drop of rainDrops) {
+      context.moveTo(drop.x, drop.y);
+      context.lineTo(drop.x + rainConfig.drift * 0.035, drop.y + drop.length);
+    }
+    context.stroke();
     context.restore();
   }
 
@@ -2465,7 +2669,7 @@ export function createEnvironment(
       const position = getObstaclePosition(obstacle);
       context.save();
       context.translate(position.x * worldWidth, position.y * worldHeight);
-      drawObstacle(context, obstacle, worldWidth, worldHeight, time);
+      drawObstacle(context, obstacle, worldWidth, worldHeight, time, hazardTime);
       context.restore();
     }
     context.restore();
@@ -2557,6 +2761,7 @@ export function createEnvironment(
 
     drawMountains(context, width, height, cameraX, cameraY, skyTheme);
     drawHighwayLanes(cameraX, cameraY);
+    drawWindZones(cameraX, cameraY);
     drawCloudLayer(0.2, cameraX, cameraY);
     drawCloudLayer(0.24, cameraX, cameraY);
     drawIslands(cameraX, cameraY);
@@ -2570,19 +2775,25 @@ export function createEnvironment(
     drawTaxi(context, taxi, time, cameraX, cameraY, width, height, invulnerabilityTime, motionEnabled);
     drawCollisionAnimation(cameraX, cameraY);
     drawRewardAnimations(cameraX, cameraY);
+    drawRain();
   }
 
   function animate(timestamp) {
     const delta = lastFrameTime ? Math.min((timestamp - lastFrameTime) / 1000, 0.05) : 0;
     lastFrameTime = timestamp;
     const previousTime = time;
-    if (motionEnabled) time += delta;
+    const previousHazardTime = hazardTime;
+    hazardTime += delta;
+    if (motionEnabled) {
+      time += delta;
+      updateRain(delta);
+    }
 
     updateWindIndicator();
     updateMissionClock(delta);
     updateCollisionEffects(delta);
     updateRewardAnimations(delta);
-    if (gameStarted) updateTaxi(delta, previousTime);
+    if (gameStarted) updateTaxi(delta, previousTime, previousHazardTime);
     updatePassengerAnimation(delta);
     if (gameStarted || levelCompleted || gameOver) updateExhaust(delta);
     camera.targetX = taxi.x + taxi.velocityX * 0.12;

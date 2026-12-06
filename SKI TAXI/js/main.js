@@ -68,9 +68,9 @@ const views = {
       <p class="modal-kicker">YOUR ADVENTURE AWAITS</p>
     </div>
     <h2 id="dialog-title">Pick your destination</h2>
-    <p class="modal-description">Cloud City and Windy Sky are ready for a flight. More skies are coming soon.</p>
+    <p class="modal-description">Fly Cloud City, Windy Sky, Sky Highway, or brave the storm over Storm Valley.</p>
     <div class="level-list">${levelMarkup}</div>
-    <div class="info-note">Fly gently, deliver both Windy Sky passengers, and watch the wind indicator.</div>
+    <div class="info-note">Storm Valley brings timed lightning and strong wind zones. Use fuel stops and watch the wind indicator.</div>
     <a class="environment-preview-link" href="game.html?level=1" data-environment-preview>Play Cloud City <span aria-hidden="true">↗</span></a>
     ${additionalLevelLinks}
   `,
