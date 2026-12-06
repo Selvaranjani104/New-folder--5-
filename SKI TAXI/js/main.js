@@ -33,6 +33,12 @@ if (
 const savedProgress = readPlayerProgress();
 playerTotalScore.textContent = savedProgress.totalScore.toLocaleString();
 playerProgress.textContent = `${savedProgress.completedLevels.length} / ${LEVELS.length} levels · ${savedProgress.totalStars} stars`;
+const completedLevelIds = new Set(savedProgress.completedLevels);
+const allLevelsComplete = LEVELS.every((level) => completedLevelIds.has(level.id));
+const unlockedLevelCount = LEVELS.filter((level) => (
+  level.status === "Playable"
+  && (level.id === 1 || completedLevelIds.has(level.id) || completedLevelIds.has(level.id - 1))
+)).length;
 
 const sky = createSky(canvas, motionPreference);
 const storedMotion = localStorage.getItem("sky-taxi.motion");
@@ -52,19 +58,58 @@ function applyMotionPreference() {
 applyMotionPreference();
 motionPreference.addEventListener("change", applyMotionPreference);
 
-const levelMarkup = LEVELS.map((level) => `
-  <div class="level-row${level.status === "Playable" ? " is-playable" : ""}">
-    <span class="level-number">${String(level.id).padStart(2, "0")}</span>
-    <span class="level-name">${level.title}</span>
-    <span class="level-status${level.status === "Playable" ? " is-playable" : ""}">${level.status}</span>
-  </div>
-`).join("");
-const additionalLevelLinks = LEVELS
-  .filter((level) => level.id !== 1 && level.status === "Playable")
-  .map((level) => `
-    <a class="environment-preview-link" href="game.html?level=${level.id}" data-environment-preview>Play ${level.title} <span aria-hidden="true">↗</span></a>
-  `)
-  .join("");
+const levelDescriptions = {
+  1: "A first flight, a waiting passenger, and a gentle landing.",
+  2: "Two deliveries through shifting winds and moving hazards.",
+  3: "Narrow runways, checkpoints, and a longer route.",
+  4: "A stormy valley with lightning, strong gusts, and turbulence.",
+  5: "Four royal deliveries through the most challenging skies.",
+};
+const levelMarkup = LEVELS.map((level) => {
+  const completed = completedLevelIds.has(level.id);
+  const unlocked = level.status === "Playable"
+    && (level.id === 1 || completed || completedLevelIds.has(level.id - 1));
+  const previousLevel = LEVELS.find((candidate) => candidate.id === level.id - 1);
+  const status = completed ? "COMPLETED" : unlocked ? "READY TO FLY" : "LOCKED";
+  const bestStars = savedProgress.bestStars[String(level.id)] || 0;
+  const bestScore = savedProgress.bestScores[String(level.id)];
+  const stars = Array.from({ length: 3 }, (_, index) => (
+    `<span${index < bestStars ? ' class="is-earned"' : ""} aria-hidden="true">★</span>`
+  )).join("");
+  const element = unlocked ? "a" : "article";
+  const attributes = unlocked
+    ? `href="game.html?level=${level.id}" data-environment-preview aria-label="Level ${level.id}, ${level.title}, ${completed ? "completed" : "ready to fly"}"`
+    : `aria-disabled="true" aria-label="Level ${level.id}, ${level.title}, locked. Complete ${previousLevel ? previousLevel.title : "the previous level"} to unlock it."`;
+  const scoreLabel = bestScore === undefined ? "New flight" : `Best ${bestScore.toLocaleString()} pts`;
+
+  return `
+    <${element} class="level-card${unlocked ? " is-unlocked" : " is-locked"}${completed ? " is-completed" : ""}" ${attributes}>
+      <span class="level-card-heading">
+        <span class="level-card-number">FLIGHT ${String(level.id).padStart(2, "0")}</span>
+        <span class="level-card-status">${status}</span>
+      </span>
+      <strong class="level-card-title">${level.title}</strong>
+      <span class="level-card-description">${levelDescriptions[level.id]}</span>
+      <span class="level-card-meta">
+        <span class="level-card-stars" role="img" aria-label="${bestStars} of 3 best stars">${stars}</span>
+        <span class="level-card-score">${scoreLabel}</span>
+      </span>
+    </${element}>
+  `;
+}).join("");
+const hasLockedRedirect = new URLSearchParams(window.location.search).has("locked");
+const lockedNotice = hasLockedRedirect
+  ? '<p class="level-unlock-note" role="status">Complete the previous flight to unlock that destination.</p>'
+  : "";
+const victoryBanner = allLevelsComplete
+  ? `
+    <div class="level-victory-banner">
+      <span class="victory-banner-crown" aria-hidden="true">♛</span>
+      <span><strong>Every sky is yours.</strong><small>Your full journey is complete. Ready to fly again?</small></span>
+      <a href="game.html?level=1" data-environment-preview>Play again <span aria-hidden="true">↗</span></a>
+    </div>
+  `
+  : "";
 
 const views = {
   levels: `
@@ -73,11 +118,12 @@ const views = {
       <p class="modal-kicker">YOUR ADVENTURE AWAITS</p>
     </div>
     <h2 id="dialog-title">Pick your destination</h2>
-    <p class="modal-description">Fly Cloud City, Windy Sky, Sky Highway, Storm Valley, and the final challenge in the Sky Kingdom.</p>
-    <div class="level-list">${levelMarkup}</div>
-    <div class="info-note">The Sky Kingdom is the final challenge: complete four royal deliveries through lightning, gusts, and turbulence.</div>
-    <a class="environment-preview-link" href="game.html?level=1" data-environment-preview>Play Cloud City <span aria-hidden="true">↗</span></a>
-    ${additionalLevelLinks}
+    <p class="modal-description">Five skies, five journeys. Complete a flight to open the next destination.</p>
+    <div class="level-progress-summary"><span>YOUR FLIGHT PATH</span><strong>${unlockedLevelCount} / ${LEVELS.length} DESTINATIONS OPEN</strong></div>
+    ${lockedNotice}
+    ${victoryBanner}
+    <div class="level-grid" role="group" aria-label="Five Sky Taxi levels">${levelMarkup}</div>
+    <div class="info-note">Land on marked fuel stations, watch the timer and hazard warnings, and deliver every passenger to the right platform.</div>
   `,
   "how-to-play": `
     <div class="screen-topline">
@@ -91,8 +137,9 @@ const views = {
       <li><span class="instruction-number">02</span><span><strong>Land gently</strong><small>Settle onto the glowing starting platform. Slow down before you touch the pad.</small></span></li>
       <li><span class="instruction-number">03</span><span><strong>Pick up your passenger</strong><small>While safely landed, press E or tap Pick up passenger.</small></span></li>
       <li><span class="instruction-number">04</span><span><strong>Deliver them safely</strong><small>Follow the glowing destination marker, land on that platform, then press E or tap Drop off passenger.</small></span></li>
+      <li><span class="instruction-number">05</span><span><strong>Manage your flight</strong><small>Keep an eye on fuel and mission time. Land on marked fuel stations to refill; checkpoints save your place on longer routes.</small></span></li>
     </ol>
-    <div class="info-note">Hazards damage your taxi. Later levels combine strong gusts, turbulence, and timed lightning; follow strike warnings and refuel at marked platforms.</div>
+    <div class="info-note">Hazards damage your taxi. Later levels add strong gusts, turbulence, and timed lightning; follow strike warnings and use the HUD to track health, passengers, and mission progress.</div>
   `,
   settings: `
     <div class="screen-topline">
@@ -155,6 +202,7 @@ function openDialog(view) {
     throw new Error(`Sky Taxi does not have a screen named "${view}".`);
   }
 
+  dialog.classList.toggle("is-level-select", view === "levels");
   if (!dialog.open) dialog.showModal();
   showLoading("Taking the scenic route…");
   finishTransition(() => {
@@ -244,12 +292,17 @@ dialog.addEventListener("close", () => {
   window.clearTimeout(transitionTimeout);
   screenLoader.setAttribute("aria-hidden", "true");
   dialog.classList.remove("is-loading");
+  dialog.classList.remove("is-level-select");
   modalContent.removeAttribute("aria-hidden");
 });
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && dialog.open) dialog.close();
 });
+
+if (new URLSearchParams(window.location.search).get("screen") === "levels") {
+  openDialog("levels");
+}
 
 window.addEventListener("pagehide", () => {
   sky.destroy();

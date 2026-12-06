@@ -1,5 +1,6 @@
 import { createEnvironment } from "./environment.js";
 import { LEVELS } from "./levels.js";
+import { readPlayerProgress } from "./progress.js";
 
 const canvas = document.querySelector(".environment-canvas");
 const touchControls = document.querySelector(".touch-controls");
@@ -59,66 +60,100 @@ if (!level) {
   throw new Error(`Sky Taxi does not have a level with id "${requestedLevelId}".`);
 }
 
-levelNumber.textContent = `LEVEL ${String(level.id).padStart(2, "0")}`;
-levelTitle.textContent = level.title;
-gameMode.textContent = level.status === "Playable" ? "PLAYABLE LEVEL" : "ENVIRONMENT PREVIEW";
-document.title = `${level.title} — SKY TAXI`;
-tutorialOverlay.hidden = level.id !== 1;
-completionOverlay.hidden = true;
+const progress = readPlayerProgress();
+const levelUnlocked = level.status === "Playable"
+  && (
+    level.id === 1
+    || progress.completedLevels.includes(level.id)
+    || progress.completedLevels.includes(level.id - 1)
+  );
 
-const environment = createEnvironment(
-  canvas,
-  window.matchMedia("(prefers-reduced-motion: reduce)"),
-  touchControls,
-  level,
-  flightStatus,
-  passengerCount,
-  deliveryCount,
-  score,
-  missionIndicator,
-  pickupButton,
-  completionOverlay,
-  level.id === 1,
-  healthDisplay,
-  gameOverOverlay,
-  deliveryObjectives,
-  windDisplay,
-  fuelDisplay,
-  clockDisplay,
-);
-
-function startLevel() {
-  tutorialOverlay.hidden = true;
-  environment.start();
+if (!levelUnlocked) {
+  const selectionUrl = new URL("index.html", window.location.href);
+  selectionUrl.searchParams.set("screen", "levels");
+  selectionUrl.searchParams.set("locked", String(level.id));
+  window.location.replace(selectionUrl);
+} else {
+  initializeGame(level);
 }
 
-function restartLevel() {
-  window.location.reload();
-}
+function initializeGame(activeLevel) {
+  levelNumber.textContent = `LEVEL ${String(activeLevel.id).padStart(2, "0")}`;
+  levelTitle.textContent = activeLevel.title;
+  gameMode.textContent = "PLAYABLE LEVEL";
+  document.title = `${activeLevel.title} — SKY TAXI`;
+  tutorialOverlay.hidden = activeLevel.id !== 1;
+  completionOverlay.hidden = true;
 
-function retryGame() {
-  if (!environment.retryFromCheckpoint()) restartLevel();
-}
+  const environment = createEnvironment(
+    canvas,
+    window.matchMedia("(prefers-reduced-motion: reduce)"),
+    touchControls,
+    activeLevel,
+    flightStatus,
+    passengerCount,
+    deliveryCount,
+    score,
+    missionIndicator,
+    pickupButton,
+    completionOverlay,
+    activeLevel.id === 1,
+    healthDisplay,
+    gameOverOverlay,
+    deliveryObjectives,
+    windDisplay,
+    fuelDisplay,
+    clockDisplay,
+  );
 
-function goToNextLevel() {
-  const nextPlayableLevel = LEVELS.find((candidate) => (
-    candidate.id > level.id && candidate.status === "Playable"
+  function startLevel() {
+    tutorialOverlay.hidden = true;
+    environment.start();
+  }
+
+  function restartLevel() {
+    window.location.reload();
+  }
+
+  function retryGame() {
+    if (!environment.retryFromCheckpoint()) restartLevel();
+  }
+
+  function goToNextLevel() {
+    const nextPlayableLevel = LEVELS.find((candidate) => (
+      candidate.id > activeLevel.id && candidate.status === "Playable"
+    ));
+    const currentProgress = readPlayerProgress();
+    const allLevelsComplete = LEVELS.every((candidate) => (
+      currentProgress.completedLevels.includes(candidate.id)
+    ));
+    const destination = nextPlayableLevel
+      ? `game.html?level=${nextPlayableLevel.id}`
+      : allLevelsComplete
+        ? "game.html?level=1"
+        : "index.html";
+    window.location.assign(destination);
+  }
+
+  const hasNextLevel = LEVELS.some((candidate) => (
+    candidate.id > activeLevel.id && candidate.status === "Playable"
   ));
-  window.location.assign(nextPlayableLevel ? `game.html?level=${nextPlayableLevel.id}` : "index.html");
-}
+  if (!hasNextLevel) {
+    const allLevelsComplete = LEVELS.every((candidate) => (
+      progress.completedLevels.includes(candidate.id)
+    ));
+    nextLevelButton.textContent = allLevelsComplete ? "Play Again" : "Main menu";
+  }
+  if (activeLevel.id === 1) startLevelButton.addEventListener("click", startLevel);
+  restartLevelButton.addEventListener("click", restartLevel);
+  nextLevelButton.addEventListener("click", goToNextLevel);
+  retryGameButton.addEventListener("click", retryGame);
 
-if (!LEVELS.some((candidate) => candidate.id > level.id && candidate.status === "Playable")) {
-  nextLevelButton.textContent = "Main menu";
+  window.addEventListener("pagehide", () => {
+    environment.destroy();
+    startLevelButton.removeEventListener("click", startLevel);
+    restartLevelButton.removeEventListener("click", restartLevel);
+    nextLevelButton.removeEventListener("click", goToNextLevel);
+    retryGameButton.removeEventListener("click", retryGame);
+  }, { once: true });
 }
-if (level.id === 1) startLevelButton.addEventListener("click", startLevel);
-restartLevelButton.addEventListener("click", restartLevel);
-nextLevelButton.addEventListener("click", goToNextLevel);
-retryGameButton.addEventListener("click", retryGame);
-
-window.addEventListener("pagehide", () => {
-  environment.destroy();
-  startLevelButton.removeEventListener("click", startLevel);
-  restartLevelButton.removeEventListener("click", restartLevel);
-  nextLevelButton.removeEventListener("click", goToNextLevel);
-  retryGameButton.removeEventListener("click", retryGame);
-}, { once: true });

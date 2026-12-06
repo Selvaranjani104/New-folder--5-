@@ -1,3 +1,4 @@
+import { LEVELS } from "./levels.js";
 import { saveLevelResult } from "./progress.js";
 import { playSoundEffect, setTaxiEngineIntensity } from "./audio.js";
 
@@ -1270,6 +1271,9 @@ export function createEnvironment(
   const completionKicker = completionOverlay.querySelector("[data-completion-kicker]");
   const completionIcon = completionOverlay.querySelector("[data-completion-icon]");
   const completionReward = completionOverlay.querySelector("[data-completion-reward]");
+  const completionRestartButton = completionOverlay.querySelector("[data-restart-level]");
+  const completionNextButton = completionOverlay.querySelector("[data-next-level]");
+  const completionMenuLink = completionOverlay.querySelector("[data-completion-menu]");
   const finalScore = completionOverlay.querySelector("[data-final-score]");
   const bestScore = completionOverlay.querySelector("[data-best-score]");
   const starRating = completionOverlay.querySelector("[data-star-rating]");
@@ -1291,6 +1295,9 @@ export function createEnvironment(
     || !(completionKicker instanceof HTMLElement)
     || !(completionIcon instanceof HTMLElement)
     || !(completionReward instanceof HTMLElement)
+    || !(completionRestartButton instanceof HTMLButtonElement)
+    || !(completionNextButton instanceof HTMLButtonElement)
+    || !(completionMenuLink instanceof HTMLAnchorElement)
     || !(finalScore instanceof HTMLElement)
     || !(bestScore instanceof HTMLElement)
     || !(starRating instanceof HTMLElement)
@@ -2048,7 +2055,9 @@ export function createEnvironment(
       setFlightStatus("Mission complete, but progress could not be saved.", "save-error");
     }
 
-    const finalVictory = level.id === 5;
+    const finalVictory = level.id === LEVELS[LEVELS.length - 1].id
+      && savedProgress !== null
+      && LEVELS.every((candidate) => savedProgress.completedLevels.includes(candidate.id));
     completionOverlay.dataset.variant = finalVictory ? "final-victory" : "level-complete";
     completionIcon.textContent = finalVictory ? "♛" : "✦";
     completionKicker.textContent = finalVictory ? "GRAND FINALE · SKY TAXI CHAMPION" : "FLIGHT COMPLETE";
@@ -2056,13 +2065,23 @@ export function createEnvironment(
       ? "The Sky Kingdom Is Yours!"
       : `${level.title} complete!`;
     completionMessage.textContent = finalVictory
-      ? "All four royal deliveries are complete. The kingdom is united, and every passenger is safely home."
+      ? "All five skies are complete. The kingdom is united, and every passenger is safely home."
       : passengers.length === 1
         ? "Your passenger made it home safely. Beautiful flying!"
         : "Every passenger made it home safely. Beautiful flying!";
     if (!savedProgress) {
       completionMessage.textContent += " Your score could not be saved on this device.";
     }
+    completionRestartButton.hidden = finalVictory;
+    const hasNextLevel = LEVELS.some((candidate) => (
+      candidate.id > level.id && candidate.status === "Playable"
+    ));
+    completionNextButton.textContent = finalVictory
+      ? "Play Again"
+      : hasNextLevel
+        ? "Next level"
+        : "Main menu";
+    completionMenuLink.textContent = finalVictory ? "Main Menu" : "Return to main menu";
     finalScore.textContent = score.toLocaleString();
     bestScore.textContent = savedProgress
       ? savedProgress.bestScores[String(level.id)].toLocaleString()
