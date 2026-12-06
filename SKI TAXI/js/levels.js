@@ -178,7 +178,7 @@ export const LEVELS = Object.freeze([
     obstacles: [
       { id: "golden-cloud-bank", x: 0.23, y: 0.46, radius: 0.021, type: "cloud", dangerous: true, motion: { axis: "y", amplitude: 0.065, speed: 0.78, phase: 1.1 } },
       { id: "royal-wyvern", x: 0.43, y: 0.26, radius: 0.016, type: "bird", dangerous: true, motion: { pattern: "orbit", amplitudeX: 0.052, amplitudeY: 0.04, speed: 0.82, phase: 1.9 } },
-      { id: "crownwind-barrier", x: 0.57, y: 0.4, width: 0.105, height: 0.022, type: "barrier", dangerous: true, motion: { axis: "y", amplitude: 0.075, speed: 0.62, phase: 0.7 } },
+      { id: "crownwind-barrier", x: 0.57, y: 0.27, width: 0.105, height: 0.022, type: "barrier", dangerous: true, motion: { axis: "y", amplitude: 0.075, speed: 0.62, phase: 0.7 } },
       { id: "bell-tower-flock", x: 0.65, y: 0.68, radius: 0.015, type: "bird", dangerous: true, motion: { pattern: "orbit", amplitudeX: 0.045, amplitudeY: 0.035, speed: 0.76, phase: 2.8 } },
       { id: "lightning-arch-west", x: 0.49, y: 0.33, width: 0.018, height: 0.17, type: "lightning", dangerous: true, schedule: { period: 5.8, warningDuration: 1.6, activeDuration: 0.58, phase: 0.45 } },
       { id: "lightning-arch-east", x: 0.83, y: 0.45, width: 0.016, height: 0.19, type: "lightning", dangerous: true, schedule: { period: 6.7, warningDuration: 1.7, activeDuration: 0.6, phase: 3.1 } },
