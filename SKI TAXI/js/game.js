@@ -6,6 +6,8 @@ const touchControls = document.querySelector(".touch-controls");
 const levelNumber = document.querySelector("[data-level-number]");
 const levelTitle = document.querySelector("[data-level-title]");
 const flightStatus = document.querySelector("[data-flight-status]");
+const passengerCount = document.querySelector("[data-passenger-count]");
+const pickupButton = document.querySelector("[data-pickup]");
 
 if (
   !(canvas instanceof HTMLCanvasElement)
@@ -13,6 +15,8 @@ if (
   || !(levelNumber instanceof HTMLElement)
   || !(levelTitle instanceof HTMLElement)
   || !(flightStatus instanceof HTMLElement)
+  || !(passengerCount instanceof HTMLElement)
+  || !(pickupButton instanceof HTMLButtonElement)
 ) {
   throw new Error("Sky Taxi could not initialize its environment preview.");
 }
@@ -32,6 +36,8 @@ const environment = createEnvironment(
   touchControls,
   level,
   flightStatus,
+  passengerCount,
+  pickupButton,
 );
 
 window.addEventListener("pagehide", () => environment.destroy(), { once: true });

@@ -466,7 +466,88 @@ function drawTaxi(context, taxi, time, cameraX, cameraY, width, height) {
   context.restore();
 }
 
-export function createEnvironment(canvas, motionPreference, touchControls, level, flightStatus) {
+function drawPassenger(context, x, y, time, scale, showMarker, opacity = 1) {
+  const bob = Math.sin(time * 4.1 + x * 0.02) * 1.5;
+  context.save();
+  context.translate(x, y + bob);
+  context.scale(scale, scale);
+  context.globalAlpha *= opacity;
+  context.fillStyle = "rgba(49, 91, 106, .18)";
+  context.beginPath();
+  context.ellipse(0, 1, 10, 3, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#5e718e";
+  context.beginPath();
+  context.roundRect(-5, -10, 4, 10, 2);
+  context.roundRect(2, -10, 4, 10, 2);
+  context.fill();
+  context.fillStyle = "#e88e62";
+  context.beginPath();
+  context.roundRect(-7, -25, 14, 16, 5);
+  context.fill();
+  context.strokeStyle = "#f3bd8f";
+  context.lineWidth = 3;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(-7, -20);
+  context.lineTo(-11, -13);
+  context.moveTo(7, -20);
+  context.lineTo(10, -15);
+  context.stroke();
+  context.fillStyle = "#f0bd91";
+  context.beginPath();
+  context.arc(0, -31, 6, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#66506b";
+  context.beginPath();
+  context.arc(0, -33, 6, Math.PI, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#6b89a0";
+  context.beginPath();
+  context.roundRect(-13, -17, 5, 9, 2);
+  context.fill();
+  context.strokeStyle = "#dcebf0";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(-11, -16);
+  context.lineTo(-11, -10);
+  context.stroke();
+
+  if (showMarker) {
+    const pulse = 0.7 + Math.sin(time * 4.6 + x * 0.01) * 0.16;
+    const glow = context.createRadialGradient(0, -54, 1, 0, -54, 17 + pulse * 4);
+    glow.addColorStop(0, `rgba(255, 247, 188, ${0.72 * pulse})`);
+    glow.addColorStop(1, "rgba(236, 178, 76, 0)");
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(0, -54, 21, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#fff4cf";
+    context.strokeStyle = "#dca64d";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(0, -54, 8, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#b17c34";
+    context.font = "700 10px sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("!", 0, -53.5);
+  }
+  context.restore();
+}
+
+export function createEnvironment(
+  canvas,
+  motionPreference,
+  touchControls,
+  level,
+  flightStatus,
+  passengerCountElement,
+  pickupButton,
+) {
   const context = canvas.getContext("2d");
   if (!context) {
     throw new Error("Sky Taxi needs a Canvas 2D context to draw its environment.");
@@ -476,6 +557,20 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
   }
   if (!(flightStatus instanceof HTMLElement)) {
     throw new Error("Sky Taxi could not initialize its flight status display.");
+  }
+  if (!(passengerCountElement instanceof HTMLElement) || !(pickupButton instanceof HTMLButtonElement)) {
+    throw new Error("Sky Taxi could not initialize passenger pickup controls.");
+  }
+  const platforms = level.platforms;
+  const passengers = platforms
+    .filter((platform) => platform.passenger)
+    .map((platform) => ({
+      platformId: platform.id,
+      offset: platform.passenger.offset,
+      collected: false,
+    }));
+  if (passengers.length === 0) {
+    throw new Error(`Sky Taxi level "${level.title}" needs at least one waiting passenger.`);
   }
 
   let width = 0;
@@ -488,6 +583,9 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
   let animationId = 0;
   let motionEnabled = !motionPreference.matches;
   let exhaustTimer = 0;
+  let passengerCount = 0;
+  let pickupAnimation = null;
+  let pickupAudioContext = null;
   let taxi = {
     x: 0,
     y: 0,
@@ -512,14 +610,116 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
     right: new Set(),
   };
   const touchButtons = [...touchControls.querySelectorAll("[data-direction]")];
-  const platforms = level.platforms;
   const camera = { x: 0, y: 0, targetX: 0, targetY: 0 };
+  passengerCountElement.textContent = `0 / ${passengers.length}`;
+  pickupButton.disabled = true;
 
   function setFlightStatus(message, state) {
     if (flightStatus.textContent !== message) {
       flightStatus.textContent = message;
     }
     flightStatus.parentElement.dataset.state = state;
+  }
+
+  function getWaitingPassenger(platformId) {
+    return passengers.find((passenger) => passenger.platformId === platformId && !passenger.collected);
+  }
+
+  function getPassengerPosition(passenger) {
+    const platform = getCurrentPlatform(passenger.platformId);
+    if (!platform) return null;
+    const bounds = getPlatformBounds(platform, worldWidth, worldHeight, time);
+    return {
+      x: bounds.x + bounds.zoneWidth * passenger.offset,
+      y: bounds.top + 2,
+    };
+  }
+
+  function updatePickupButton() {
+    pickupButton.disabled = taxi.phase !== "landed" || !getWaitingPassenger(taxi.landedPlatformId);
+  }
+
+  function playPickupSound() {
+    if (!window.AudioContext) return;
+    try {
+      if (localStorage.getItem("sky-taxi.sound") === "false") return;
+      if (!pickupAudioContext) pickupAudioContext = new window.AudioContext();
+      if (pickupAudioContext.state !== "running") {
+        pickupAudioContext.resume().catch((error) => {
+          console.error("Sky Taxi could not resume its pickup sound.", error);
+        });
+      }
+
+      const oscillator = pickupAudioContext.createOscillator();
+      const gain = pickupAudioContext.createGain();
+      const now = pickupAudioContext.currentTime;
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(660, now);
+      oscillator.frequency.exponentialRampToValueAtTime(990, now + 0.12);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      oscillator.connect(gain);
+      gain.connect(pickupAudioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 0.31);
+    } catch (error) {
+      console.error("Sky Taxi could not play its passenger pickup sound.", error);
+    }
+  }
+
+  function collectPassenger() {
+    if (taxi.phase !== "landed") return;
+    const passenger = getWaitingPassenger(taxi.landedPlatformId);
+    if (!passenger) return;
+    const position = getPassengerPosition(passenger);
+    if (!position) return;
+
+    passenger.collected = true;
+    passengerCount += 1;
+    passengerCountElement.textContent = `${passengerCount} / ${passengers.length}`;
+    pickupAnimation = { x: position.x, y: position.y, elapsed: 0 };
+    updatePickupButton();
+    const message = passengerCount === passengers.length
+      ? `All ${passengers.length} passengers aboard!`
+      : `Passenger aboard! ${passengerCount} of ${passengers.length} collected`;
+    setFlightStatus(message, "pickup");
+    playPickupSound();
+  }
+
+  function updatePickupAnimation(delta) {
+    if (!pickupAnimation) return;
+    pickupAnimation.elapsed += delta;
+    if (pickupAnimation.elapsed >= 0.7) pickupAnimation = null;
+  }
+
+  function drawPassengers(cameraX, cameraY) {
+    context.save();
+    context.translate(width / 2 - cameraX, height / 2 - cameraY);
+    for (const passenger of passengers) {
+      if (passenger.collected) continue;
+      const position = getPassengerPosition(passenger);
+      if (!position) continue;
+      drawPassenger(context, position.x, position.y, time, Math.min(1, taxi.size / 100), true);
+    }
+
+    if (pickupAnimation) {
+      const progress = Math.min(pickupAnimation.elapsed / 0.7, 1);
+      const eased = 1 - (1 - progress) ** 2;
+      const x = pickupAnimation.x + (taxi.x - pickupAnimation.x) * eased;
+      const targetY = taxi.y - taxi.size * 0.16;
+      const y = pickupAnimation.y + (targetY - pickupAnimation.y) * eased - Math.sin(progress * Math.PI) * 20;
+      drawPassenger(
+        context,
+        x,
+        y,
+        time,
+        Math.min(1, taxi.size / 100),
+        false,
+        1 - progress,
+      );
+    }
+    context.restore();
   }
 
   function setTaxiSize() {
@@ -565,6 +765,7 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
     taxi.velocityX = 0;
     taxi.velocityY = 0;
     taxi.targetRotation = 0;
+    updatePickupButton();
     setFlightStatus("Landing gently…", "landing");
   }
 
@@ -732,7 +933,13 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
         if (progress === 1) {
           taxi.phase = "landed";
           taxi.visualOffsetY = 0;
-          setFlightStatus("Landed safely — press a direction to take off", "landed");
+          updatePickupButton();
+          setFlightStatus(
+            getWaitingPassenger(taxi.landedPlatformId)
+              ? "Passenger waiting — press E or Pick up passenger"
+              : "Landed safely — press a direction to take off",
+            "landed",
+          );
         }
       } else if (taxi.phase === "landed") {
         taxi.visualOffsetY = 0;
@@ -740,6 +947,7 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
           taxi.phase = "taking-off";
           taxi.phaseTime = 0;
           taxi.targetRotation = Math.atan2(input.y, input.x);
+          updatePickupButton();
           setFlightStatus("Taking off…", "takeoff");
         }
       } else if (taxi.phase === "taking-off") {
@@ -981,6 +1189,7 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
     drawCloudLayer(0.7, cameraX, cameraY);
     drawCloudLayer(0.78, cameraX, cameraY);
     drawPlatforms(cameraX, cameraY);
+    drawPassengers(cameraX, cameraY);
     drawExhaust(context, exhaustParticles, cameraX, cameraY, width, height);
     drawTaxi(context, taxi, time, cameraX, cameraY, width, height);
   }
@@ -991,6 +1200,7 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
     if (motionEnabled) time += delta;
 
     updateTaxi(delta);
+    updatePickupAnimation(delta);
     updateExhaust(delta);
     camera.targetX = taxi.x + taxi.velocityX * 0.12;
     camera.targetY = taxi.y + taxi.velocityY * 0.12;
@@ -1025,6 +1235,11 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
 
   function handleKeyDown(event) {
     const key = event.key.toLowerCase();
+    if (key === "e") {
+      event.preventDefault();
+      if (!event.repeat) collectPassenger();
+      return;
+    }
     const direction = KEY_DIRECTIONS[key];
     if (!direction) return;
     event.preventDefault();
@@ -1059,6 +1274,7 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
     button.addEventListener("pointercancel", handleTouchUp);
     button.addEventListener("lostpointercapture", handleTouchUp);
   }
+  pickupButton.addEventListener("click", collectPassenger);
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", handleWindowBlur);
@@ -1075,6 +1291,10 @@ export function createEnvironment(canvas, motionPreference, touchControls, level
         button.removeEventListener("pointerup", handleTouchUp);
         button.removeEventListener("pointercancel", handleTouchUp);
         button.removeEventListener("lostpointercapture", handleTouchUp);
+      }
+      pickupButton.removeEventListener("click", collectPassenger);
+      if (pickupAudioContext && pickupAudioContext.state !== "closed") {
+        pickupAudioContext.close();
       }
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);

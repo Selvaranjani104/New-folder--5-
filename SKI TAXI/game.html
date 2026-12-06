@@ -12,7 +12,7 @@
   </head>
   <body>
     <main class="game-shell">
-      <canvas class="environment-canvas" aria-label="A yellow flying taxi cruising through a softly animated sky with floating islands, platforms, clouds, and distant mountains"></canvas>
+      <canvas class="environment-canvas" aria-label="A yellow flying taxi cruising through a softly animated sky with floating islands, waiting passengers, glowing pickup markers, clouds, and distant mountains"></canvas>
       <div class="game-vignette" aria-hidden="true"></div>
 
       <header class="game-topbar">
@@ -40,15 +40,18 @@
           </div>
           <div class="hud-stat">
             <span class="hud-stat-icon passenger-icon" aria-hidden="true">●</span>
-            <span><small>Passengers</small><strong>0 / 3</strong></span>
+            <span><small>Passengers</small><strong data-passenger-count aria-live="polite">0 / 3</strong></span>
           </div>
         </div>
       </section>
 
       <footer class="environment-footer">
         <span class="environment-note"><span aria-hidden="true">✦</span><span data-flight-status role="status" aria-live="polite">Glowing pads mark safe landings</span></span>
-        <span class="keyboard-instructions">Arrows / WASD to fly · land gently</span>
-        <span class="touch-instructions">Steer slowly onto the glowing pads</span>
+        <button class="pickup-button" type="button" data-pickup disabled>
+          <span class="pickup-key" aria-hidden="true">E</span> Pick up passenger
+        </button>
+        <span class="keyboard-instructions">Arrows / WASD to fly · E to pick up · land gently</span>
+        <span class="touch-instructions">Land gently, then tap Pick up passenger</span>
       </footer>
 
       <div class="touch-controls" role="group" aria-label="Taxi movement controls">

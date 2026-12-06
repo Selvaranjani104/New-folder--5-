@@ -210,10 +210,51 @@
 .environment-note > span:first-child { margin-right: 5px; color: #d3a24e; }
 .environment-note[data-state="landed"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
 .environment-note[data-state="approach"] { border-color: rgba(227, 192, 119, .72); background: rgba(255, 249, 229, .76); color: #8a6b3f; }
+.environment-note[data-state="pickup"] { border-color: rgba(136, 197, 151, .7); background: rgba(237, 251, 233, .76); color: #477a60; }
 .keyboard-instructions, .touch-instructions { color: #67818e; }
 .touch-instructions { display: none; }
 
 .touch-controls { display: none; }
+
+.pickup-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid rgba(255,255,255,.62);
+  border-radius: 999px;
+  background: rgba(250,254,255,.58);
+  color: #6b8190;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  backdrop-filter: blur(12px);
+  transition: background .2s, border-color .2s, color .2s, transform .2s;
+}
+
+.pickup-button:not(:disabled) {
+  border-color: rgba(231, 184, 94, .8);
+  background: linear-gradient(135deg, #fff4d8, #ffe2a2);
+  color: #76552a;
+  box-shadow: 0 6px 18px rgba(139, 102, 43, .14);
+}
+
+.pickup-button:not(:disabled):hover { transform: translateY(-1px); }
+.pickup-button:disabled { opacity: .7; cursor: not-allowed; }
+.pickup-button:focus-visible { outline: 3px solid #4d94aa; outline-offset: 3px; }
+.pickup-key {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid rgba(111, 130, 143, .24);
+  border-radius: 6px;
+  background: rgba(255,255,255,.6);
+  font-size: 9px;
+}
 
 @media (max-width: 700px), (pointer: coarse) {
   .game-topbar { top: 14px; grid-template-columns: 1fr auto; gap: 8px; }
@@ -229,6 +270,8 @@
   .hud-stat strong { font-size: 11px; }
   .environment-footer { right: 156px; bottom: 18px; left: 12px; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 8px; }
   .environment-note, .keyboard-instructions, .touch-instructions { padding: 7px 9px; font-size: 8px; }
+  .pickup-button { min-height: 32px; padding: 0 10px; font-size: 8px; }
+  .pickup-key { width: 18px; height: 18px; font-size: 8px; }
   .keyboard-instructions { display: none; }
   .touch-instructions { display: block; }
   .touch-controls {
